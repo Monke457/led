@@ -46,7 +46,7 @@ func modeHandler(templates *template.Template, c *controller.Controller) http.Ha
 
 
     return func(w http.ResponseWriter, r *http.Request) {
-        mode := r.PathValue("mode")
+        mode := r.FormValue("mode")
 
         if mode != "life" && mode != "rainbow" && mode != "test" {
             http.Error(w, "Invalid mode", http.StatusBadRequest)
@@ -58,7 +58,7 @@ func modeHandler(templates *template.Template, c *controller.Controller) http.Ha
             return
         }
 
-        if err := templates.ExecuteTemplate(w, "mode", getPageData(c)); err != nil {
+        if err := templates.ExecuteTemplate(w, "modes", getPageData(c)); err != nil {
             http.Error(w, err.Error(), http.StatusInternalServerError)
         }
     }
