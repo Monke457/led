@@ -1,0 +1,12 @@
+{{define "modes"}}
+<div id="mode-control">
+	<p>Display Mode: {{ .Mode }}</p>
+	<select name="mode" hx-post="/mode" hx-trigger="change" hx-target="#mode-control" hx-swap="outerHTML">
+    {{range .Modes}}
+		<option value="{{.}}" {{if eq . $.Mode}}selected{{end}}>
+        	{{.}}
+		</option>
+    {{end}}
+	</select>
+</div>
+{{end}}

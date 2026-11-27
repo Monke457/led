@@ -1,0 +1,65 @@
+package server
+
+import (
+    "html/template"
+    "net/http"
+
+    "github.com/Monke457/led/internal/controller"
+)
+
+type PageData struct {
+	Powered bool
+	Mode string
+	Modes []string
+}
+
+func getPageData(c *controller.Controller) PageData {
+	return PageData{
+		Powered: c.IsPowered(),
+		Mode: c.GetMode(),
+		Modes: []string{"life", "rainbow", "test"},
+	}
+}
+
+func powerHandler(templates *template.Template, c *controller.Controller) http.HandlerFunc {
+
+    return func(w http.ResponseWriter, r *http.Request) {
+        state := r.PathValue("state")
+
+        if state != "on" && state != "off" {
+            http.Error(w, "Invalid power state", http.StatusBadRequest)
+            return
+        }
+
+        if err := c.SetPower(state == "on"); err != nil {
+            http.Error(w, err.Error(), http.StatusInternalServerError)
+            return
+        }
+
+        if err := templates.ExecuteTemplate(w, "power", getPageData(c)); err != nil {
+            http.Error(w, err.Error(), http.StatusInternalServerError)
+        }
+    }
+}
+
+func modeHandler(templates *template.Template, c *controller.Controller) http.HandlerFunc {
+
+
+    return func(w http.ResponseWriter, r *http.Request) {
+        mode := r.PathValue("mode")
+
+        if mode != "life" && mode != "rainbow" && mode != "test" {
+            http.Error(w, "Invalid mode", http.StatusBadRequest)
+            return
+        }
+
+        if err := c.SetMode(mode); err != nil {
+            http.Error(w, err.Error(), http.StatusInternalServerError)
+            return
+        }
+
+        if err := templates.ExecuteTemplate(w, "mode", getPageData(c)); err != nil {
+            http.Error(w, err.Error(), http.StatusInternalServerError)
+        }
+    }
+}

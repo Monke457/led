@@ -1,0 +1,17 @@
+{{define "power"}}
+<div id="power-control">
+    {{if .Powered}}
+        <p>Status: Running</p>
+
+        <button hx-post="/power/off" hx-target="#power-control" hx-swap="outerHTML">
+            Turn off
+        </button>
+    {{else}}
+        <p>Status: Standby</p>
+
+        <button hx-post="/power/on" hx-target="#power-control" hx-swap="outerHTML">
+            Turn on
+        </button>
+    {{end}}
+</div>
+{{end}}
