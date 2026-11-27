@@ -1,3 +1,4 @@
-led
-led-local
-
+/led
+/led-local
+/led-test
+/bin/
