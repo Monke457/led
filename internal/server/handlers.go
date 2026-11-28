@@ -1,22 +1,27 @@
 package server
 
 import (
-    "html/template"
-    "net/http"
+	"html/template"
+	"net/http"
+	"os"
 
-    "github.com/Monke457/led/internal/controller"
+	"github.com/Monke457/led/internal/controller"
 )
 
 type PageData struct {
 	Powered bool
 	Mode string
+	AppVersion string
 	Modes []string
 }
 
 func getPageData(c *controller.Controller) PageData {
+	version, _ := os.ReadFile("bin/deployed-version")
+
 	return PageData{
 		Powered: c.IsPowered(),
 		Mode: c.GetMode(),
+		AppVersion: string(version),
 		Modes: []string{"life", "rainbow", "test"},
 	}
 }
