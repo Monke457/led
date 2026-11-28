@@ -51,6 +51,15 @@ func Run(addr string, c *controller.Controller) error {
     mux := http.NewServeMux()
 
     mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+
+		if !isAuthenticated(r) {
+			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
+            http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+			return
+		}
+
+		w.Header().Set("Cache-Control", "no-store")
+
 		err := templates.ExecuteTemplate(w, "index.html", getPageData(c))
 
         if err != nil {
