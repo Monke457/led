@@ -2,10 +2,12 @@ package server
 
 import (
 	"crypto/subtle"
+	"errors"
 	"html/template"
 	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/Monke457/led/internal/controller"
 	"github.com/Monke457/led/internal/updater"
@@ -28,6 +30,15 @@ func isAuthenticated(r *http.Request) bool {
 		return false
 	}
 	return true
+}
+
+func GetDeployedVersion() (string, error) {
+	version, err := os.ReadFile("bin/deployed-version")
+	if err != nil {
+		return "", err
+	}
+	fileVersion := strings.TrimSpace(string(version))
+	return fileVersion, nil
 }
 
 func Run(addr string, c *controller.Controller) error {
@@ -54,6 +65,34 @@ func Run(addr string, c *controller.Controller) error {
 		if _, err := w.Write([]byte("OK")); err != nil {
 			log.Printf("Failed to write health response: %v", err)
 		}
+	})
+
+	mux.HandleFunc("GET /update/status", func(w http.ResponseWriter, r *http.Request) {
+
+		if !isAuthenticated(r) {
+			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
+            http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+			return
+		}
+
+		w.Header().Set("Cache-Control", "no-store")
+
+		fileVersion, err := GetDeployedVersion()
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			log.Printf("Failed to read deployed version from file: %v", err)
+			http.Error(w, "Failed to read deployed version from file", http.StatusInternalServerError)
+			return
+		}
+
+		webVersion := strings.TrimSpace(r.URL.Query().Get("version"))
+
+		if len(fileVersion) > 0 && len(webVersion) > 0 {
+			if webVersion != fileVersion {
+				w.Header().Set("HX-Refresh", "true")
+			}
+		}
+
+		w.WriteHeader(http.StatusOK)
 	})
 
 	mux.HandleFunc("POST /update", func(w http.ResponseWriter, r *http.Request) {

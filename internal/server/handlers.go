@@ -1,7 +1,9 @@
 package server
 
 import (
+	"errors"
 	"html/template"
+	"log"
 	"net/http"
 	"os"
 
@@ -16,12 +18,18 @@ type PageData struct {
 }
 
 func getPageData(c *controller.Controller) PageData {
-	version, _ := os.ReadFile("bin/deployed-version")
+	fileVersion, err := GetDeployedVersion()
+	if err != nil || len(fileVersion) == 0{
+		fileVersion = "Unknown"
+		if !errors.Is(err, os.ErrNotExist) {
+			log.Printf("Failed to read deployed version from file: %v", err)
+		}
+	}
 
 	return PageData{
 		Powered: c.IsPowered(),
 		Mode: c.GetMode(),
-		AppVersion: string(version),
+		AppVersion: fileVersion,
 		Modes: []string{"life", "rainbow", "test"},
 	}
 }
