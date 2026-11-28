@@ -1,0 +1,8 @@
+{{define "update"}}
+<div id="update-status">
+	Ready to check for updates.
+</div>
+<button type="button" hx-post="/update" hx-target="#update-status" hx-swap="innerHTML">
+    Check &amp; update
+</button>
+{{end}}
