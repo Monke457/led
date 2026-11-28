@@ -119,7 +119,7 @@ mv "$NEW_EXECUTABLE" "$EXECUTABLE"
 
 echo "Restarting Breadwall..."
 RESTART_FAILED=false
-if ! sudo systemctl restart "$SERVICE_NAME"; then
+if ! sudo -n systemctl restart "$SERVICE_NAME"; then
     echo "Restart failed"
 	RESTART_FAILED=true
 fi
@@ -131,7 +131,7 @@ if [[ "$RESTART_FAILED" == true ]] || ! systemctl is-active --quiet "$SERVICE_NA
 		rollback
 
 		echo "Restarting Breadwall..."
-		if sudo systemctl restart "$SERVICE_NAME" && systemctl is-active --quiet "$SERVICE_NAME" && check_health; then
+		if sudo -n systemctl restart "$SERVICE_NAME" && systemctl is-active --quiet "$SERVICE_NAME" && check_health; then
 			echo "Removing backup files..."
 			rm -f "$BACKUP_EXECUTABLE"
 			rm -f "$BACKUP_VERSION_FILE"
