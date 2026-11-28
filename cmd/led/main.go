@@ -14,7 +14,7 @@ func main() {
 
     log.Println("Starting Breadwall on port 8080")
 
-    if err := server.Run(":8080", c); err != nil {
+    if err := server.Run("127.0.0.1:8080", c); err != nil {
         log.Fatal(err)
     }
 }

@@ -1,13 +1,34 @@
 package server
 
 import (
+	"crypto/subtle"
 	"html/template"
 	"log"
 	"net/http"
+	"os"
 
 	"github.com/Monke457/led/internal/controller"
+	"github.com/Monke457/led/internal/updater"
 	"github.com/Monke457/led/web"
 )
+
+
+func isAuthenticated(r *http.Request) bool {
+	username, password, ok := r.BasicAuth()
+	if !ok {
+		return false
+	}
+	if username != os.Getenv("BREADWALL_USERNAME") {
+		return false
+	}
+	if os.Getenv("BREADWALL_PASSWORD") == "" {
+		return false
+	}
+	if subtle.ConstantTimeCompare([]byte(password), []byte(os.Getenv("BREADWALL_PASSWORD"))) == 1 {
+		return false
+	}
+	return true
+}
 
 func Run(addr string, c *controller.Controller) error {
 	templates, err := template.ParseFS(web.Assets, "templates/*.html")
@@ -35,11 +56,36 @@ func Run(addr string, c *controller.Controller) error {
 		}
 	})
 
+	mux.HandleFunc("POST /update", func(w http.ResponseWriter, r *http.Request) {
+
+		if !isAuthenticated(r) {
+			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
+            http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+			return
+		}
+
+		err := updater.TriggerUpdate()
+
+		if err != nil {
+			log.Printf("Failed to trigger update: %v", err)
+            http.Error(w, "Failed to trigger update", http.StatusInternalServerError)
+		} else {
+			w.Header().Set("Content-Type", "text/plain")
+			w.WriteHeader(http.StatusAccepted)
+
+			if _, err := w.Write([]byte("Update requested")); err != nil {
+				log.Printf("Failed to write update response: %v", err)
+			}
+		}
+	})
+
 	mux.HandleFunc("POST /power/{state}", powerHandler(templates, c))
 
 	mux.HandleFunc("POST /mode/", modeHandler(templates, c))
 
     mux.Handle("/static/", http.FileServer(http.FS(web.Assets)))
 
-    return http.ListenAndServe(addr, mux)
+	protectedMux := http.NewCrossOriginProtection().Handler(mux)
+
+    return http.ListenAndServe(addr, protectedMux)
 }

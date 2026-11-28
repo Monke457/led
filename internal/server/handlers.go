@@ -44,7 +44,6 @@ func powerHandler(templates *template.Template, c *controller.Controller) http.H
 
 func modeHandler(templates *template.Template, c *controller.Controller) http.HandlerFunc {
 
-
     return func(w http.ResponseWriter, r *http.Request) {
         mode := r.FormValue("mode")
 
@@ -63,3 +62,4 @@ func modeHandler(templates *template.Template, c *controller.Controller) http.Ha
         }
     }
 }
+
