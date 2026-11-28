@@ -1,13 +1,15 @@
 {{define "update"}}
-<div id="update-status">
-	Ready to check for updates.
-</div>
-<button type="button" hx-post="/update" hx-target="#update-status" hx-swap="innerHTML">
-    Check &amp; update
-</button>
-<div id="app-version">
-	Version: {{ .AppVersion }}
-</div>
-<div hx-get="/update/status?version={{.AppVersion}}" hx-trigger="every 2s" hx-swap="none">
+<div id="update-control">
+	<p id="update-status">Ready to check for updates.</p>
+
+	<button type="button" hx-post="/update" hx-target="#update-status" hx-swap="innerHTML">
+		Check &amp; update
+	</button>
+
+	<div id="app-version">
+		Version: {{ .AppVersion }}
+	</div>
+
+	<div hx-get="/update/status?version={{.AppVersion}}" hx-trigger="every 2s" hx-swap="none"> </div>
 </div>
 {{end}}
