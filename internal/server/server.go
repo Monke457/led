@@ -1,11 +1,12 @@
 package server
 
 import (
-    "html/template"
-    "net/http"
+	"html/template"
+	"log"
+	"net/http"
 
-    "github.com/Monke457/led/web"
 	"github.com/Monke457/led/internal/controller"
+	"github.com/Monke457/led/web"
 )
 
 func Run(addr string, c *controller.Controller) error {
@@ -24,6 +25,15 @@ func Run(addr string, c *controller.Controller) error {
             http.Error(w, err.Error(), http.StatusInternalServerError)
         }
     })
+
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.WriteHeader(http.StatusOK)
+
+		if _, err := w.Write([]byte("OK")); err != nil {
+			log.Printf("Failed to write health response: %v", err)
+		}
+	})
 
 	mux.HandleFunc("POST /power/{state}", powerHandler(templates, c))
 
