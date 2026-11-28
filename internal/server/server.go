@@ -104,7 +104,7 @@ func Run(addr string, c *controller.Controller) error {
 		w.WriteHeader(http.StatusOK)
 
 		status, err := os.ReadFile("bin/update-status")
-		if err != nil || len(status) == 0 {
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			status = []byte("Status unknown")
 		}
 
