@@ -15,6 +15,7 @@ HEALTH_URL="http://localhost:8080/health"
 
 DEPLOYMENT_MARKER="/etc/breadwall/deployment"
 REPO_PATH="/home/binbag/led"
+LOCK_FILE="${BIN_DIR}/update.lock"
 
 check_health() {
 	for i in {1..10}
@@ -56,6 +57,14 @@ if [[ "$(git branch --show-current)" != "master" ]]; then
     exit 1
 fi
 
+mkdir -p "$BIN_DIR"
+exec 9>"$LOCK_FILE"
+if ! flock -n 9; then
+	echo "Failed to acquire lock. Aborting."
+	exit 1
+fi
+echo "Lock acquired..."
+
 echo "Fetching latest changes..."
 git fetch origin
 
@@ -88,7 +97,6 @@ echo "Running tests..."
 go test ./internal/... ./web ./cmd/led
 
 echo "Building Breadwall..."
-mkdir -p bin
 go build -o "$NEW_EXECUTABLE" ./cmd/led
 
 if [ -f "$BACKUP_EXECUTABLE" ] || [ -f "$BACKUP_VERSION_FILE" ]; then
