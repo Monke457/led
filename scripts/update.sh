@@ -2,8 +2,41 @@
 
 set -euo pipefail
 
+BIN_DIR="bin"
+EXECUTABLE="${BIN_DIR}/breadwall"
+VERSION_FILE="${BIN_DIR}/deployed-version"
+
+NEW_EXECUTABLE="${EXECUTABLE}.new"
+BACKUP_EXECUTABLE="${EXECUTABLE}.bak"
+BACKUP_VERSION_FILE="${VERSION_FILE}.bak"
+
+SERVICE_NAME="breadwall.service"
+HEALTH_URL="http://localhost:8080/health"
+
+DEPLOYMENT_MARKER="/etc/breadwall/deployment"
+REPO_PATH="/home/binbag/led"
+
+check_health() {
+	for i in {1..10}
+	do
+		if curl --max-time 2 -fs "$HEALTH_URL" > /dev/null; then
+			return 0
+		fi
+		sleep 1
+	done
+	return 1
+}
+
+rollback() {
+	mv "$BACKUP_EXECUTABLE" "$EXECUTABLE"
+
+	if [ -f "$BACKUP_VERSION_FILE" ]; then
+		cp "$BACKUP_VERSION_FILE" "$VERSION_FILE" 
+	fi
+}
+
 # Anti-monkey-business check: only allow destructive updates on explicitly configured deployment machines.
-if [[ ! -f /etc/breadwall/deployment ]]; then
+if [[ ! -f "$DEPLOYMENT_MARKER" ]]; then
     echo "Not a Breadwall deployment environment. Aborting."
     exit 1
 fi
@@ -12,7 +45,7 @@ fi
 cd "$(dirname "$0")/.."
 
 # Verify the intended deployment checkout.
-if [[ "$(pwd -P)" != "/home/binbag/led" ]]; then
+if [[ "$(pwd -P)" != "$REPO_PATH" ]]; then
     echo "Unexpected repository path. Aborting."
     exit 1
 fi
@@ -27,7 +60,6 @@ echo "Fetching latest changes..."
 git fetch origin
 
 echo "Comparing versions..."
-VERSION_FILE="bin/deployed-version"
 REMOTE=$(git rev-parse origin/master)
 DEPLOYED=""
 
@@ -35,7 +67,7 @@ if [[ -f "$VERSION_FILE" ]]; then
     DEPLOYED=$(cat "$VERSION_FILE")
 fi
 
-if [[ "$DEPLOYED" == "$REMOTE" ]] && [[ -x bin/breadwall ]] && systemctl is-active --quiet breadwall.service; then
+if [[ "$DEPLOYED" == "$REMOTE" ]] && [[ -x "$EXECUTABLE" ]] && systemctl is-active --quiet "$SERVICE_NAME" && check_health; then
     echo "Already up to date."
     exit 0
 fi
@@ -57,18 +89,61 @@ go test ./internal/... ./web ./cmd/led
 
 echo "Building Breadwall..."
 mkdir -p bin
-go build -o bin/breadwall.new ./cmd/led
+go build -o "$NEW_EXECUTABLE" ./cmd/led
+
+if [ -f "$BACKUP_EXECUTABLE" ] || [ -f "$BACKUP_VERSION_FILE" ]; then
+	echo "Backup file(s) already exist. Unresolved update requires investigation. Aborting."
+	exit 1
+fi
+
+if [ -f "$EXECUTABLE" ]; then
+	echo "Backing up current deployment..."
+	cp "$EXECUTABLE" "$BACKUP_EXECUTABLE"
+
+	if [[ -f "$VERSION_FILE" ]]; then
+		cp "$VERSION_FILE" "$BACKUP_VERSION_FILE"
+	fi
+fi
 
 echo "Installing new build..."
 rm -f "$VERSION_FILE"
-mv bin/breadwall.new bin/breadwall
+mv "$NEW_EXECUTABLE" "$EXECUTABLE"
 
 echo "Restarting Breadwall..."
-sudo systemctl restart breadwall.service
+RESTART_FAILED=false
+if ! sudo systemctl restart "$SERVICE_NAME"; then
+    echo "Restart failed"
+	RESTART_FAILED=true
+fi
 
 echo "Verifying deployment..."
-systemctl is-active --quiet breadwall.service
+if [[ "$RESTART_FAILED" == true ]] || ! systemctl is-active --quiet "$SERVICE_NAME" || ! check_health; then
+	if [ -f "$BACKUP_EXECUTABLE" ]; then
+		echo "Health check failed, rolling back..."
+		rollback
+
+		echo "Restarting Breadwall..."
+		sudo systemctl restart "$SERVICE_NAME"
+
+		if systemctl is-active --quiet "$SERVICE_NAME" && check_health; then
+			echo "Removing backup files..."
+			rm -f "$BACKUP_EXECUTABLE"
+			rm -f "$BACKUP_VERSION_FILE"
+
+			echo "Rollback successful." 
+		else
+			echo "Rollback failed." 
+		fi
+	else
+		echo "Health check failed, rollback not possible. Aborting."
+	fi
+	exit 1
+fi
 
 echo "$REMOTE" > "$VERSION_FILE"
+
+echo "Removing backup files..."
+rm -f "$BACKUP_EXECUTABLE"
+rm -f "$BACKUP_VERSION_FILE"
 
 echo "Deployment complete!"
