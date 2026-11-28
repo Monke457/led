@@ -24,7 +24,7 @@ func isAuthenticated(r *http.Request) bool {
 	if os.Getenv("BREADWALL_PASSWORD") == "" {
 		return false
 	}
-	if subtle.ConstantTimeCompare([]byte(password), []byte(os.Getenv("BREADWALL_PASSWORD"))) == 1 {
+	if subtle.ConstantTimeCompare([]byte(password), []byte(os.Getenv("BREADWALL_PASSWORD"))) == 0 {
 		return false
 	}
 	return true
