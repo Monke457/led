@@ -16,6 +16,10 @@ HEALTH_URL="http://localhost:8080/health"
 DEPLOYMENT_MARKER="/etc/breadwall/deployment"
 REPO_PATH="/home/binbag/led"
 LOCK_FILE="${BIN_DIR}/update.lock"
+STATUS_FILE="${BIN_DIR}/update-status"
+STATUS_FILE_TMP="${BIN_DIR}/update-status-tmp"
+
+FAILURE_STATUS="Update failed."
 
 check_health() {
 	for i in {1..10}
@@ -34,6 +38,20 @@ rollback() {
 	if [ -f "$BACKUP_VERSION_FILE" ]; then
 		cp "$BACKUP_VERSION_FILE" "$VERSION_FILE" 
 	fi
+}
+
+set_status() {
+    echo "$1" > "$STATUS_FILE_TMP" && mv "$STATUS_FILE_TMP" "$STATUS_FILE"
+}
+
+on_exit() {
+    local exit_code=$?
+
+    if [[ "$exit_code" != 0 ]]; then
+        set_status "$FAILURE_STATUS" || echo "Failed to write update status." >&2
+    fi
+
+    exit "$exit_code"
 }
 
 # Anti-monkey-business check: only allow destructive updates on explicitly configured deployment machines.
@@ -65,6 +83,9 @@ if ! flock -n 9; then
 fi
 echo "Lock acquired..."
 
+trap on_exit EXIT
+set_status "Checking for updates..."
+
 echo "Fetching latest changes..."
 git fetch origin
 
@@ -78,8 +99,11 @@ fi
 
 if [[ "$DEPLOYED" == "$REMOTE" ]] && [[ -x "$EXECUTABLE" ]] && systemctl is-active --quiet "$SERVICE_NAME" && check_health; then
     echo "Already up to date."
+	set_status "Already up to date."
     exit 0
 fi
+
+set_status "Cleaning deployment environment..."
 
 echo "Reseting local changes..."
 git reset --hard "$REMOTE"
@@ -94,9 +118,11 @@ if [[ -n "$(git status --porcelain)" ]]; then
 fi
 
 echo "Running tests..."
+set_status "Running tests..."
 go test ./internal/... ./web ./cmd/led
 
 echo "Building Breadwall..."
+set_status "Building Breadwall..."
 go build -o "$NEW_EXECUTABLE" ./cmd/led
 
 if [ -f "$BACKUP_EXECUTABLE" ] || [ -f "$BACKUP_VERSION_FILE" ]; then
@@ -105,6 +131,7 @@ if [ -f "$BACKUP_EXECUTABLE" ] || [ -f "$BACKUP_VERSION_FILE" ]; then
 fi
 
 if [ -f "$EXECUTABLE" ]; then
+	set_status "Creating backups..."
 	echo "Backing up current deployment..."
 	cp "$EXECUTABLE" "$BACKUP_EXECUTABLE"
 
@@ -114,10 +141,12 @@ if [ -f "$EXECUTABLE" ]; then
 fi
 
 echo "Installing new build..."
+set_status "Installing new build..."
 rm -f "$VERSION_FILE"
 mv "$NEW_EXECUTABLE" "$EXECUTABLE"
 
 echo "Restarting Breadwall..."
+set_status "Restarting Breadwall..."
 RESTART_FAILED=false
 if ! sudo -n systemctl restart "$SERVICE_NAME"; then
     echo "Restart failed"
@@ -128,6 +157,7 @@ echo "Verifying deployment..."
 if [[ "$RESTART_FAILED" == true ]] || ! systemctl is-active --quiet "$SERVICE_NAME" || ! check_health; then
 	if [ -f "$BACKUP_EXECUTABLE" ]; then
 		echo "Health check failed, rolling back..."
+		set_status "Rolling back..."
 		rollback
 
 		echo "Restarting Breadwall..."
@@ -137,11 +167,14 @@ if [[ "$RESTART_FAILED" == true ]] || ! systemctl is-active --quiet "$SERVICE_NA
 			rm -f "$BACKUP_VERSION_FILE"
 
 			echo "Rollback successful." 
+			FAILURE_STATUS="Update failed, previous version restored."
 		else
 			echo "Rollback failed." 
+			FAILURE_STATUS="Update failed, rollback failed."
 		fi
 	else
 		echo "Health check failed, rollback not possible. Aborting."
+		FAILURE_STATUS="Update failed, rollback not possible."
 	fi
 	exit 1
 fi
@@ -153,3 +186,4 @@ rm -f "$BACKUP_EXECUTABLE"
 rm -f "$BACKUP_VERSION_FILE"
 
 echo "Deployment complete!"
+set_status "Deployment complete."

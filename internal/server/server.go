@@ -102,6 +102,15 @@ func Run(addr string, c *controller.Controller) error {
 		}
 
 		w.WriteHeader(http.StatusOK)
+
+		status, err := os.ReadFile("bin/update-status")
+		if err != nil || len(status) == 0 {
+			status = []byte("Status unknown")
+		}
+
+		if _, err := w.Write(status); err != nil {
+			log.Printf("Failed to write deploment status response: %v", err)
+		}
 	})
 
 	mux.HandleFunc("POST /update", func(w http.ResponseWriter, r *http.Request) {

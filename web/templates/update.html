@@ -10,6 +10,6 @@
 		Version: {{ .AppVersion }}
 	</div>
 
-	<div hx-get="/update/status?version={{.AppVersion}}" hx-trigger="every 2s" hx-swap="none"> </div>
+	<div hx-get="/update/status?version={{.AppVersion}}" hx-trigger="every 2s" hx-target="#update-status" hx-swap="innerHTML"> </div>
 </div>
 {{end}}
