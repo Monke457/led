@@ -24,6 +24,7 @@ func Run(addr string, c *controller.Controller) error {
         if err != nil {
             http.Error(w, err.Error(), http.StatusInternalServerError)
         }
+		,
     })
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
