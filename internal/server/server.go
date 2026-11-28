@@ -28,7 +28,7 @@ func Run(addr string, c *controller.Controller) error {
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
-		w.WriteHeader(http.StatusOK)
+		w.WriteHeader(http.StatusServiceUnavailable)
 
 		if _, err := w.Write([]byte("OK")); err != nil {
 			log.Printf("Failed to write health response: %v", err)
