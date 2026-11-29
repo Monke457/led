@@ -22,7 +22,7 @@ func NewLocalDisplay() (*LocalDisplay, error) {
 		GpioPin:    10,
 		Invert:     false,
 		LedCount:   Width * Height,
-		Brightness: maxBrightness,
+		Brightness: baseBrightness,
 		StripeType: ws2811.WS2811StripRGB,
 	}
 
@@ -52,6 +52,8 @@ func (d *LocalDisplay) Render(pixels []Pixel) error {
     if len(pixels) != Width * Height {
         return fmt.Errorf("invalid frame size: %d", len(pixels))
     }
+
+	d.dev.SetBrightness(0, brightnessForFrame(pixels))
 
 	buff := d.dev.Leds(0)
 	for i, pixel := range pixels {
