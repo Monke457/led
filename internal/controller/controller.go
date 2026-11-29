@@ -120,6 +120,10 @@ func (c *Controller) Run(ctx context.Context) {
 							B: uint8(i*8),
 						}
 					}
+
+				case "talsee-icon":
+    				pixels = modes.TalseeIconFrame(phase)
+
 				default:
     				pixels = make([]display.Pixel, display.Width*display.Height)
 				}
