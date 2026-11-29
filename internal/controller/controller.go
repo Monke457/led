@@ -91,15 +91,19 @@ func (c *Controller) Run(ctx context.Context) {
 		case <-ticker.C:
 			isPowered, _ := c.GetState()
 			if isPowered {
-				pixels := make([]display.Pixel,
-					display.Width * display.Height)
+				pixels := make([]display.Pixel, display.Width * display.Height)
 
-				pixels[0] = display.Pixel{R: 255}
-				pixels[display.Width-1] = display.Pixel{G: 255}
-				pixels[(display.Height-1)*display.Width] = display.Pixel{B: 255}
-				pixels[len(pixels)-1] = display.Pixel{R: 255, G: 255}
-				pixels[12*display.Width+12] = display.Pixel{G: 255}
-				pixels[20*display.Width+20] = display.Pixel{G: 255}
+				for i := 0; i < display.Width; i++ {
+					pixels[i*display.Width+i] = display.Pixel{
+						R: uint8(255 - i*8),
+						G: uint8(i*8),
+					}
+
+					pixels[i*display.Width+(display.Width-1-i)] = display.Pixel{
+						G: uint8(255 - i*8),
+						B: uint8(i*8),
+					}
+				}
 
 				if err := c.display.Render(pixels); err != nil {
 					log.Printf("Failed to render frame: %v", err)
