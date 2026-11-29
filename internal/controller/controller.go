@@ -84,6 +84,7 @@ func (c *Controller) Run(ctx context.Context) {
     }()
 
 	life := modes.NewLife()
+	phase := 0
 
 	for {
 		select {
@@ -100,8 +101,11 @@ func (c *Controller) Run(ctx context.Context) {
 					pixels = life.Frame()
 					life.Step()
 
-				case "rainbow": 
-					pixels = make([]display.Pixel, display.Width * display.Height)
+				case "rainbow":
+					pixels = modes.RainbowFrame(phase)
+
+				case "talsee":
+					pixels = modes.TalseeFrame(phase)
 
 				case "test": 
 					pixels = make([]display.Pixel, display.Width * display.Height)
@@ -119,6 +123,8 @@ func (c *Controller) Run(ctx context.Context) {
 				default:
     				pixels = make([]display.Pixel, display.Width*display.Height)
 				}
+
+				phase = (phase + 1) % 64
 
 				if err := c.display.Render(pixels); err != nil {
 					log.Printf("Failed to render frame: %v", err)
