@@ -128,7 +128,7 @@ func (c *Controller) Run(ctx context.Context) {
     				pixels = make([]display.Pixel, display.Width*display.Height)
 				}
 
-				phase = (phase + 1) % 64
+				phase = (phase + 1) % 128
 
 				if err := c.display.Render(pixels); err != nil {
 					log.Printf("Failed to render frame: %v", err)
