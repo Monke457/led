@@ -50,13 +50,15 @@ func (d *LocalDisplay) Render(pixels []Pixel) error {
         return fmt.Errorf("invalid frame size: %d", len(pixels))
     }
 
-	d.dev.SetBrightness(0, brightnessForFrame(pixels))
+	brightness := brightnessForFrame(pixels)
+	d.dev.SetBrightness(0, brightness)
 
 	buff := d.dev.Leds(0)
 	for i, pixel := range pixels {
 		x := i % Width
 		y := i / Width
 
+		pixel = ditherPixel(pixel, x, y, brightness)
 		buff[physicalIndex(x, y)] = encodePixel(pixel)
 	}
 
