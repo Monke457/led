@@ -28,7 +28,7 @@ func RainbowFrame(phase int) []display.Pixel {
     for y := 0; y < display.Height; y++ {
         for x := 0; x < display.Width; x++ {
             if y % 4 == 0 {
-                frame[y*display.Width+x] = rainbowColour(x, phase)
+                frame[y*display.Width+x] = rainbowColour(x+y, phase)
             }
         }
     }

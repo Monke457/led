@@ -56,7 +56,7 @@ func TalseeFrame(phase int) []display.Pixel {
             }
 
             i := (y+offsetY)*display.Width + x+offsetX
-            frame[i] = rainbowColour(x, phase)
+			frame[i] = rainbowColour(x+y, phase)
         }
     }
 
@@ -73,7 +73,7 @@ func TalseeIconFrame(phase int) []display.Pixel {
         for x, cell := range row {
             if cell == '#' {
                 i := (y+offsetY)*display.Width + x+offsetX
-                frame[i] = rainbowColour(x, phase)
+				frame[i] = rainbowColour(x+y, phase)
             }
         }
     }
