@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Monke457/led/internal/display"
+	"github.com/Monke457/led/internal/modes"
 )
 
 type Controller struct {
@@ -82,6 +83,7 @@ func (c *Controller) Run(ctx context.Context) {
 		}
     }()
 
+	life := modes.NewLife()
 
 	for {
 		select {
@@ -89,20 +91,33 @@ func (c *Controller) Run(ctx context.Context) {
 			return
 
 		case <-ticker.C:
-			isPowered, _ := c.GetState()
+			isPowered, mode := c.GetState()
 			if isPowered {
-				pixels := make([]display.Pixel, display.Width * display.Height)
+				var pixels []display.Pixel 
+				
+				switch mode {
+				case "life": 
+					pixels = life.Frame()
+					life.Step()
 
-				for i := 0; i < display.Width; i++ {
-					pixels[i*display.Width+i] = display.Pixel{
-						R: uint8(255 - i*8),
-						G: uint8(i*8),
-					}
+				case "rainbow": 
+					pixels = make([]display.Pixel, display.Width * display.Height)
 
-					pixels[i*display.Width+(display.Width-1-i)] = display.Pixel{
-						G: uint8(255 - i*8),
-						B: uint8(i*8),
+				case "test": 
+					pixels = make([]display.Pixel, display.Width * display.Height)
+					for i := 0; i < display.Width; i++ {
+						pixels[i*display.Width+i] = display.Pixel{
+							R: uint8(255 - i*8),
+							G: uint8(i*8),
+						}
+
+						pixels[i*display.Width+(display.Width-1-i)] = display.Pixel{
+							G: uint8(255 - i*8),
+							B: uint8(i*8),
+						}
 					}
+				default:
+    				pixels = make([]display.Pixel, display.Width*display.Height)
 				}
 
 				if err := c.display.Render(pixels); err != nil {
