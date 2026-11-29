@@ -14,8 +14,14 @@ import (
 )
 
 func main() {
-    d := &display.VirtualDisplay{}
-    c := controller.New(d)
+	v := &display.VirtualDisplay{}
+
+	d, cleanup, err := createDisplay(v)
+	if err != nil {
+		log.Fatalf("Failed to initialise display: %v", err)
+	}
+
+	c := controller.New(d)
 
 	ctx, stop := signal.NotifyContext(
 		context.Background(), 
@@ -37,10 +43,8 @@ func main() {
 	serverErr := make(chan error, 1)
 
 	go func() {
-		serverErr <- server.Run("127.0.0.1:8080", c, d.Snapshot)
+		serverErr <- server.Run("127.0.0.1:8080", c, v.Snapshot)
 	}()
-
-	var err error
 
 	select {
 	case <-ctx.Done():
@@ -52,6 +56,7 @@ func main() {
 
 	stop()
 	wg.Wait()
+	cleanup()
 
 	if err != nil {
 		log.Fatal(err)
