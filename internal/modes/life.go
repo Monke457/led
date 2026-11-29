@@ -74,6 +74,7 @@ func (l *Life) Step() {
 	}
 
     l.cells = next
+	l.ages = nextAges
 }
 
 func (l *Life) Seed() {
