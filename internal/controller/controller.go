@@ -94,7 +94,7 @@ func (c *Controller) Run(ctx context.Context) {
 				pixels := make([]display.Pixel,
 					display.Width * display.Height)
 
-				pixels[0] = display.Pixel{G: 10}
+				pixels[0] = display.Pixel{G: 255}
 
 				if err := c.display.Render(pixels); err != nil {
 					log.Printf("Failed to render frame: %v", err)

@@ -39,6 +39,13 @@ func getPageData(c *controller.Controller) PageData {
 func powerHandler(templates *template.Template, c *controller.Controller) http.HandlerFunc {
 
     return func(w http.ResponseWriter, r *http.Request) {
+
+		if !isAuthenticated(r) {
+			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
+            http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+			return
+		}
+
         state := r.PathValue("state")
 
         if state != "on" && state != "off" {
@@ -60,6 +67,13 @@ func powerHandler(templates *template.Template, c *controller.Controller) http.H
 func modeHandler(templates *template.Template, c *controller.Controller) http.HandlerFunc {
 
     return func(w http.ResponseWriter, r *http.Request) {
+
+		if !isAuthenticated(r) {
+			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
+            http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+			return
+		}
+
         mode := r.FormValue("mode")
 
         if mode != "life" && mode != "rainbow" && mode != "test" {

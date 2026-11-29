@@ -128,8 +128,8 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 		frame := snapshot()
 
 		if err := json.NewEncoder(w).Encode(frame); err != nil {
-			log.Printf("Failed to write health response: %v", err)
-			http.Error(w, "Failed to write health response", http.StatusInternalServerError)
+			log.Printf("Failed encode frame snapshot: %v", err)
+			http.Error(w, "Failed to encode frame snapshot", http.StatusInternalServerError)
 		}
 	})
 
