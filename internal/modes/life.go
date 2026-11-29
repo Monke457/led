@@ -6,9 +6,15 @@ import (
 	"github.com/Monke457/led/internal/display"
 )
 
+const historyLimit = 32
+
+type Board [display.Height][display.Width]bool
+
 type Life struct {
-    cells [display.Height][display.Width]bool
-    ages  [display.Height][display.Width]uint8
+    cells   Board
+    ages    [display.Height][display.Width]uint8
+    history []Board
+	stagnantTicks int
 }
 
 func NewLife() *Life {
@@ -49,8 +55,26 @@ func colourForAge(age uint8) display.Pixel {
     }
 }
 
+func (l *Life) hasRepeated() bool {
+	for _, previous := range l.history {
+		if previous == l.cells {
+			return true
+		}
+	}
+	return false
+}
+
+func (l *Life) rememberGeneration() {
+	l.history = append(l.history, l.cells)
+	if len(l.history) > historyLimit {
+		l.history = l.history[1:]
+	}
+}
+
 func (l *Life) Step() {
-    var next [display.Height][display.Width]bool
+	l.rememberGeneration()
+
+	var next Board
     var nextAges [display.Height][display.Width]uint8
 
 	for y, row := range l.cells {
@@ -73,8 +97,18 @@ func (l *Life) Step() {
 		}
 	}
 
-    l.cells = next
+	l.cells = next
 	l.ages = nextAges
+
+	if l.hasRepeated() {
+		l.stagnantTicks++
+	} else {
+		l.stagnantTicks = 0
+	}
+
+	if l.stagnantTicks >= 50 {
+		l.Seed()
+	}
 }
 
 func (l *Life) Seed() {
@@ -90,6 +124,8 @@ func (l *Life) Seed() {
             }
         }
     }
+	l.history = nil
+	l.stagnantTicks = 0
 }
 
 func (l *Life) Frame() []display.Pixel {
