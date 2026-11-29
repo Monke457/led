@@ -119,11 +119,11 @@ fi
 
 echo "Running tests..."
 set_status "Running tests..."
-go test ./internal/... ./web ./cmd/led
+go test -tags rpi ./internal/... ./web ./cmd/led
 
 echo "Building Breadwall..."
 set_status "Building Breadwall..."
-go build -o "$NEW_EXECUTABLE" ./cmd/led
+go build -tags rpi -o "$NEW_EXECUTABLE" ./cmd/led
 
 if [ -f "$BACKUP_EXECUTABLE" ] || [ -f "$BACKUP_VERSION_FILE" ]; then
 	echo "Backup file(s) already exist. Unresolved update requires investigation. Aborting."

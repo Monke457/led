@@ -8,6 +8,9 @@ import (
     "github.com/rpi-ws281x/rpi-ws281x-go"
 )
 
+// Conservative brightness cap for the 5V/5A PSU.
+const maxBrightness = 4
+
 type LocalDisplay struct {
     dev *ws2811.WS2811
 }
@@ -19,7 +22,7 @@ func NewLocalDisplay() (*LocalDisplay, error) {
 		GpioPin:    10,
 		Invert:     false,
 		LedCount:   Width * Height,
-		Brightness: 4,
+		Brightness: maxBrightness,
 		StripeType: ws2811.WS2811StripRGB,
 	}
 
