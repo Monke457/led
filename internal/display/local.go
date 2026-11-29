@@ -16,7 +16,7 @@ var _ Display = (*LocalDisplay)(nil)
 
 func NewLocalDisplay() (*LocalDisplay, error) {
 	cOpt := ws2811.ChannelOption{
-		GpioPin:    18,
+		GpioPin:    10,
 		Invert:     false,
 		LedCount:   Width * Height,
 		Brightness: 4,
