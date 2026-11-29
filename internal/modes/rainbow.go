@@ -3,7 +3,7 @@ package modes
 import "github.com/Monke457/led/internal/display"
 
 func rainbowColour(x, phase int) display.Pixel {
-	hue := (x*6 + phase*24) % 1536
+	hue := (x*6 + phase*12) % 1536
     v := uint8(hue % 256)
 
     switch hue / 256 {
