@@ -8,6 +8,7 @@ import (
 
 type Life struct {
     cells [display.Height][display.Width]bool
+    ages  [display.Height][display.Width]uint8
 }
 
 func NewLife() *Life {
@@ -33,14 +34,42 @@ func (l *Life) countNeighbours(x, y int) int {
 	return neighbours
 }
 
+func colourForAge(age uint8) display.Pixel {
+    switch {
+    case age == 0:
+        return display.Pixel{}
+    case age == 1:
+        return display.Pixel{G: 255}
+    case age <= 4:
+        return display.Pixel{G: 255, B: 255}
+    case age <= 9:
+        return display.Pixel{R: 51, G: 119, B: 255}
+    default:
+        return display.Pixel{R: 204, G: 68, B: 255}
+    }
+}
+
 func (l *Life) Step() {
     var next [display.Height][display.Width]bool
+    var nextAges [display.Height][display.Width]uint8
 
 	for y, row := range l.cells {
 		for x, cell := range row {
 			n := l.countNeighbours(x, y)
 
-			next[y][x] = n == 3 || (cell && n == 2)
+  			if n == 3 || (cell && n == 2) {
+                next[y][x] = true
+
+                if cell {
+                    age := l.ages[y][x] + 1
+                    if age > 10 {
+                        age = 10
+                    }
+                    nextAges[y][x] = age
+                } else {
+                    nextAges[y][x] = 1
+                }
+            }
 		}
 	}
 
@@ -48,11 +77,18 @@ func (l *Life) Step() {
 }
 
 func (l *Life) Seed() {
-	for y := range l.cells {
-		for x := range l.cells[y] {
-			l.cells[y][x] = rand.Float64() < 0.3
-		}
-	}
+    for y := range l.cells {
+        for x := range l.cells[y] {
+            alive := rand.Float64() < 0.3
+            l.cells[y][x] = alive
+
+            if alive {
+                l.ages[y][x] = 1
+            } else {
+                l.ages[y][x] = 0
+            }
+        }
+    }
 }
 
 func (l *Life) Frame() []display.Pixel {
@@ -64,7 +100,7 @@ func (l *Life) Frame() []display.Pixel {
 				continue
 			}
 			i := y*display.Width + x
-			frame[i] = display.Pixel{G: 255}
+			frame[i] = colourForAge(l.ages[y][x])
 		}
 	}
 	return frame
