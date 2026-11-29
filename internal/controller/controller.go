@@ -1,9 +1,12 @@
 package controller
 
 import (
-    "sync"
+	"context"
+	"log"
+	"sync"
+	"time"
 
-    "github.com/Monke457/led/internal/display"
+	"github.com/Monke457/led/internal/display"
 )
 
 type Controller struct {
@@ -28,28 +31,16 @@ func (c *Controller) IsPowered() bool {
     return c.powered
 }
 
+func (c *Controller) GetState() (bool, string) {
+	c.mu.Lock()
+    defer c.mu.Unlock()
+
+	return c.powered, c.mode
+}
+
 func (c *Controller) SetPower(on bool) error {
     c.mu.Lock()
     defer c.mu.Unlock()
-
-    if c.powered == on {
-        return nil
-    }
-
-    if on {
-        pixels := make([]display.Pixel,
-            display.Width * display.Height)
-
-        pixels[0] = display.Pixel{G: 10}
-
-        if err := c.display.Render(pixels); err != nil {
-            return err
-        }
-    } else {
-        if err := c.display.Clear(); err != nil {
-            return err
-        }
-    }
 
     c.powered = on
     return nil
@@ -73,3 +64,50 @@ func (c *Controller) SetMode(mode string) error {
     c.mode = mode
     return nil
 }
+
+func (c *Controller) Run(ctx context.Context) {
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+
+	wasPowered := false
+
+	if err := c.display.Clear(); err != nil {
+		log.Printf("Failed to clear display: %v", err)
+		wasPowered = true
+	}
+
+    defer func() {
+		if err := c.display.Clear(); err != nil {
+			log.Printf("Failed to clear display: %v", err)
+		}
+    }()
+
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+
+		case <-ticker.C:
+			isPowered, _ := c.GetState()
+			if isPowered {
+				pixels := make([]display.Pixel,
+					display.Width * display.Height)
+
+				pixels[0] = display.Pixel{G: 10}
+
+				if err := c.display.Render(pixels); err != nil {
+					log.Printf("Failed to render frame: %v", err)
+				}
+
+			} else if wasPowered {
+				if err := c.display.Clear(); err != nil {
+					log.Printf("Failed to clear display: %v", err)
+					continue
+				}
+			}
+			wasPowered = isPowered
+		}
+	}
+}
+

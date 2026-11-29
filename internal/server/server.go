@@ -2,6 +2,7 @@ package server
 
 import (
 	"crypto/subtle"
+	"encoding/json"
 	"errors"
 	"html/template"
 	"log"
@@ -10,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Monke457/led/internal/controller"
+	"github.com/Monke457/led/internal/display"
 	"github.com/Monke457/led/internal/updater"
 	"github.com/Monke457/led/web"
 )
@@ -41,7 +43,7 @@ func GetDeployedVersion() (string, error) {
 	return fileVersion, nil
 }
 
-func Run(addr string, c *controller.Controller) error {
+func Run(addr string, c *controller.Controller, snapshot func() [display.Width * display.Height]display.Pixel) error {
 	templates, err := template.ParseFS(web.Assets, "templates/*.html")
 
     if err != nil {
@@ -110,6 +112,24 @@ func Run(addr string, c *controller.Controller) error {
 
 		if _, err := w.Write(status); err != nil {
 			log.Printf("Failed to write deploment status response: %v", err)
+		}
+	})
+
+	mux.HandleFunc("GET /frame", func(w http.ResponseWriter, r *http.Request) {
+
+		if !isAuthenticated(r) {
+			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
+            http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		frame := snapshot()
+
+		if err := json.NewEncoder(w).Encode(frame); err != nil {
+			log.Printf("Failed to write health response: %v", err)
+			http.Error(w, "Failed to write health response", http.StatusInternalServerError)
 		}
 	})
 
