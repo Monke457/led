@@ -83,6 +83,9 @@ func (c *Controller) Run(ctx context.Context) {
 	ticker := time.NewTicker(40 * time.Millisecond)
 	defer ticker.Stop()
 
+	gravityTicker := time.NewTicker(800 * time.Millisecond)
+	defer gravityTicker.Stop()
+
 	wasPowered := false
 
 	if err := c.display.Clear(); err != nil {
@@ -184,6 +187,13 @@ func (c *Controller) Run(ctx context.Context) {
 				}
 			}
 			wasPowered = isPowered
+
+		case <-gravityTicker.C:
+			isPowered, mode := c.GetState()
+
+			if isPowered && mode == "breadtris" && game != nil {
+				game.HandleAction(breadtris.MoveDown)
+			}
 
 		case action := <-c.breadtrisInputs:
 			isPowered, mode := c.GetState()
