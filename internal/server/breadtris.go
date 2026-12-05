@@ -55,6 +55,8 @@ func breadtrisHandler(c *controller.Controller) http.HandlerFunc {
 				action = breadtris.RotatePiece
 			case "hard_drop":
     			action = breadtris.HardDrop
+			case "restart":
+    			action = breadtris.RestartGame
 			default:
 				continue
 			}

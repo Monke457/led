@@ -23,6 +23,11 @@ func NewGame() (*Game, error) {
 }
 
 func (g *Game) HandleAction(action Action) {
+	if action == RestartGame {
+		g.Restart()
+		return
+	}
+
 	if g.gameOver || g.active == nil {
 		return
 	}
@@ -84,4 +89,14 @@ func (g *Game) Snapshot() (Board, *Piece) {
 
 	piece := *g.active
 	return g.board, &piece
+}
+
+func (g *Game) Restart() {
+	newGame, err := NewGame()
+	if err != nil {
+		log.Printf("Failed to restart game: %v", err)
+		return
+	}
+
+	*g = *newGame
 }
