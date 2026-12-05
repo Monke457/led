@@ -6,17 +6,20 @@ type Game struct {
 	board    Board
 	active   *Piece
 	gameOver bool
+	bag      Bag
 }
 
 func NewGame() (*Game, error) {
-	piece, err := NewPiece(T)
+	g := &Game{}
+
+	piece, err := NewPiece(g.bag.Next())
 	if err != nil {
 		return nil, err
 	}
 
-	return &Game{
-		active: piece,
-	}, nil
+	g.active = piece
+
+	return g, nil
 }
 
 func (g *Game) HandleAction(action Action) {
@@ -53,7 +56,12 @@ func (g *Game) lockAndSpawn() {
 		return
 	}
 
-	piece, err := NewPiece(T)
+	cleared := g.board.ClearLines()
+	if cleared > 0 {
+		log.Printf("Cleared %d lines!", cleared)
+	}
+
+	piece, err := NewPiece(g.bag.Next())
 	if err != nil {
 		log.Printf("Failed to create a new piece %v. Exiting game.", err)
 		g.gameOver = true

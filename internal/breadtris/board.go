@@ -44,3 +44,33 @@ func (b *Board) Lock(p *Piece) bool {
 
 	return true
 }
+
+func (b *Board) ClearLines() int {
+	writeY := BoardHeight - 1
+	cleared := 0
+
+	for readY := BoardHeight - 1; readY >= 0; readY-- {
+		full := true
+
+		for _, cell := range b.cells[readY] {
+			if !cell.Occupied {
+				full = false
+				break
+			}
+		}
+
+		if full {
+			cleared++
+			continue
+		}
+
+		b.cells[writeY] = b.cells[readY]
+		writeY--
+	}
+
+	for y := writeY; y >= 0; y-- {
+		b.cells[y] = [BoardWidth]Cell{}
+	}
+
+	return cleared
+}
