@@ -8,6 +8,7 @@ import (
 
 	"github.com/Monke457/led/internal/display"
 	"github.com/Monke457/led/internal/modes"
+	"github.com/Monke457/led/internal/breadtris"
 )
 
 type Controller struct {
@@ -15,6 +16,7 @@ type Controller struct {
     display display.Display
     powered bool
     mode string
+	breadtrisInputs chan breadtris.Action
 }
 
 func New(d display.Display) *Controller {
@@ -22,6 +24,16 @@ func New(d display.Display) *Controller {
         display: d,
         powered: false,
 		mode: "life",
+		breadtrisInputs: make(chan breadtris.Action, 32),
+    }
+}
+
+func (c *Controller) SendBreadtrisInput(action breadtris.Action) bool {
+    select {
+    case c.breadtrisInputs <- action:
+        return true
+    default:
+        return false
     }
 }
 
@@ -84,6 +96,10 @@ func (c *Controller) Run(ctx context.Context) {
     }()
 
 	life := modes.NewLife()
+	piece, err := breadtris.NewPiece(breadtris.T)
+	if err != nil {
+		log.Printf("Unable to create breadtris piece: %v", err)
+	}
 	phase := 0
 
 	for {
@@ -124,6 +140,13 @@ func (c *Controller) Run(ctx context.Context) {
 				case "talsee-icon":
     				pixels = modes.TalseeIconFrame(phase)
 
+				case "breadtris":
+					if piece != nil {
+						pixels = modes.BreadtrisFrame(piece)
+					} else {
+						pixels = make([]display.Pixel, display.Width * display.Height)
+					}
+
 				default:
     				pixels = make([]display.Pixel, display.Width*display.Height)
 				}
@@ -141,6 +164,25 @@ func (c *Controller) Run(ctx context.Context) {
 				}
 			}
 			wasPowered = isPowered
+
+		case action := <-c.breadtrisInputs:
+			isPowered, mode := c.GetState()
+			if !isPowered || mode != "breadtris" || piece == nil {
+				continue
+			}
+
+			switch action {
+			case breadtris.MoveLeft:
+				piece.Move(breadtris.Left, display.Width, display.Height)
+			case breadtris.MoveRight:
+				piece.Move(breadtris.Right, display.Width, display.Height)
+			case breadtris.MoveDown:
+				piece.Move(breadtris.Down, display.Width, display.Height)
+			case breadtris.RotatePiece:
+				piece.Rotate(display.Width, display.Height)
+			default:
+				log.Printf("Unhandled action %v", action)
+			}
 		}
 	}
 }

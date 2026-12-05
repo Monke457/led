@@ -32,7 +32,7 @@ func getPageData(c *controller.Controller) PageData {
 		Powered: c.IsPowered(),
 		Mode: c.GetMode(),
 		AppVersion: fileVersion,
-		Modes: []string{"life", "rainbow", "test", "talsee", "talsee-icon"},
+		Modes: []string{"life", "rainbow", "test", "talsee", "talsee-icon", "breadtris"},
 	}
 }
 
@@ -76,7 +76,7 @@ func modeHandler(templates *template.Template, c *controller.Controller) http.Ha
 
         mode := r.FormValue("mode")
 
-		if mode != "life" && mode != "rainbow" && mode != "test" && mode != "talsee" && mode != "talsee-icon" {
+		if mode != "life" && mode != "rainbow" && mode != "test" && mode != "talsee" && mode != "talsee-icon" && mode != "breadtris" {
             http.Error(w, "Invalid mode", http.StatusBadRequest)
             return
         }
