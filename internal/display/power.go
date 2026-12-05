@@ -1,8 +1,8 @@
 package display
 
 const (
-    baseBrightness = 4
-    maxBrightness  = 4
+    baseBrightness = 2
+    maxBrightness  = 2
     panelWidth     = 8
     panelCount     = Width / panelWidth
     pixelsPerPanel = panelWidth * Height
