@@ -3,12 +3,13 @@ package controller
 import (
 	"context"
 	"log"
+	"slices"
 	"sync"
 	"time"
 
+	"github.com/Monke457/led/internal/breadtris"
 	"github.com/Monke457/led/internal/display"
 	"github.com/Monke457/led/internal/modes"
-	"github.com/Monke457/led/internal/breadtris"
 )
 
 type Controller struct {
@@ -102,6 +103,8 @@ func (c *Controller) Run(ctx context.Context) {
 	}
 	phase := 0
 
+	var lastBreadtrisFrame []display.Pixel
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -109,6 +112,11 @@ func (c *Controller) Run(ctx context.Context) {
 
 		case <-ticker.C:
 			isPowered, mode := c.GetState()
+
+			if !isPowered || mode != "breadtris" {
+				lastBreadtrisFrame = nil
+			}
+
 			if isPowered {
 				var pixels []display.Pixel 
 				
@@ -153,10 +161,19 @@ func (c *Controller) Run(ctx context.Context) {
 
 				phase = (phase + 1) % 128
 
-				if err := c.display.Render(pixels); err != nil {
-					log.Printf("Failed to render frame: %v", err)
-				}
+				if mode != "breadtris" || !slices.Equal(pixels, lastBreadtrisFrame) {
+					start := time.Now()
+					err := c.display.Render(pixels)
+					elapsed := time.Since(start)
 
+					log.Printf("Render duration: %v", elapsed)
+
+					if err != nil {
+						log.Printf("Failed to render frame: %v", err)
+					} else if mode == "breadtris" {
+						lastBreadtrisFrame = slices.Clone(pixels)
+					}				
+				}
 			} else if wasPowered {
 				if err := c.display.Clear(); err != nil {
 					log.Printf("Failed to clear display: %v", err)
