@@ -97,6 +97,7 @@ func (c *Controller) Run(ctx context.Context) {
     }()
 
 	life := modes.NewLife()
+	board := breadtris.Board{}
 	piece, err := breadtris.NewPiece(breadtris.T)
 	if err != nil {
 		log.Printf("Unable to create breadtris piece: %v", err)
@@ -150,7 +151,7 @@ func (c *Controller) Run(ctx context.Context) {
 
 				case "breadtris":
 					if piece != nil {
-						pixels = modes.BreadtrisFrame(piece)
+						pixels = modes.BreadtrisFrame(piece, 11, 12)
 					} else {
 						pixels = make([]display.Pixel, display.Width * display.Height)
 					}
@@ -190,15 +191,15 @@ func (c *Controller) Run(ctx context.Context) {
 
 			switch action {
 			case breadtris.MoveLeft:
-				piece.Move(breadtris.Left, display.Width, display.Height)
+				piece.Move(breadtris.Left, &board)
 			case breadtris.MoveRight:
-				piece.Move(breadtris.Right, display.Width, display.Height)
+				piece.Move(breadtris.Right, &board)
 			case breadtris.MoveDown:
-				piece.Move(breadtris.Down, display.Width, display.Height)
+				piece.Move(breadtris.Down, &board)
 			case breadtris.RotatePiece:
-				piece.Rotate(display.Width, display.Height)
+				piece.Rotate(&board)
 			case breadtris.HardDrop:
-    			piece.HardDrop(display.Width, display.Height)
+    			piece.HardDrop(&board)
 			default:
 				log.Printf("Unhandled action %v", action)
 			}

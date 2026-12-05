@@ -67,8 +67,8 @@ func NewPiece(pieceType PieceType) (*Piece, error) {
 	}
 
     return &Piece{
-        x: 15,
-        y: 15,
+        x: 4,
+        y: 1,
 		rotation: D0,
 		pieceType: pieceType,
     }, nil
@@ -85,16 +85,16 @@ func (p *Piece) Cells() [4]Point {
     return shape
 }
 
-func (p *Piece) outOfBounds(w, h int) bool {
+func (p *Piece) outOfBounds() bool {
 	for _, point := range p.Cells() {
-		if point.X < 0 || point.X >= w || point.Y < 0 || point.Y >= h {
+		if point.X < 0 || point.X >= BoardWidth || point.Y < 0 || point.Y >= BoardHeight {
 			return true
 		}
 	}
 	return false
 }
 
-func (p *Piece) Move(dir Direction, width, height int) bool {
+func (p *Piece) Move(dir Direction, board *Board) bool {
 	dx, dy := 0, 0
 
 	switch dir {
@@ -106,20 +106,20 @@ func (p *Piece) Move(dir Direction, width, height int) bool {
 		return false
 	}
 
-	newPoint := *p
-	newPoint.x += dx
-	newPoint.y += dy
+	newPiece:= *p
+	newPiece.x += dx
+	newPiece.y += dy
 
-	if newPoint.outOfBounds(width, height) {
+	if !board.CanPlace(&newPiece) {
 		return false
 	}
 
-	*p = newPoint
+	*p = newPiece
 
 	return true
 }
 
-func (p *Piece) Rotate(width, height int) bool {
+func (p *Piece) Rotate(board *Board) bool {
 	newPiece := *p
 
 	switch newPiece.rotation {
@@ -132,7 +132,7 @@ func (p *Piece) Rotate(width, height int) bool {
 		return false
 	}
 
-	if newPiece.outOfBounds(width, height) {
+	if !board.CanPlace(&newPiece) {
 		return false
 	}
 
@@ -141,9 +141,9 @@ func (p *Piece) Rotate(width, height int) bool {
 	return true
 }
 
-func (p *Piece) HardDrop(width, height int) int {
+func (p *Piece) HardDrop(board *Board) int {
 	moves := 0
-	for p.Move(Down, width, height) {
+	for p.Move(Down, board) {
 		moves++
 	}
 	return moves
