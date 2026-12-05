@@ -35,7 +35,7 @@ async function updatePreview() {
 	} catch (err) {
         console.error("Failed to render virtual display:", err);
 	} finally {
-		setTimeout(updatePreview, 100);
+		setTimeout(updatePreview, 40);
 	}
 }
 

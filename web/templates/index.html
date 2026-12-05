@@ -9,12 +9,24 @@
     <link rel="stylesheet" href="/static/style.css">
     <script src="/static/htmx.min.js" defer></script>
 	<script src="/static/preview.js" defer></script>
+	<script src="/static/breadtris.js" defer></script>
 </head>
 <body style="text-align:center; background-color:darkslategrey; color:beige; font-family:system-ui">
     <h1>Breadwall</h1>
     <p>Welcome to the control panel.</p>
 
 	<canvas id="led-preview" width="320" height="320"></canvas>
+	<div id="breadtris-controls">
+		<p id="breadtris-status">Connecting...</p>
+
+		<button data-action="left">←</button>
+		<button data-action="right">→</button>
+		<button data-action="rotate">↻</button>
+		<button data-action="down">↓</button>
+	</div>
+	<div id="breadtris-touchpad">
+   		Swipe here
+	</div>
 
 	{{template "power" .}}
 	{{template "modes" .}}

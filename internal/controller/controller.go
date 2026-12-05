@@ -79,7 +79,7 @@ func (c *Controller) SetMode(mode string) error {
 }
 
 func (c *Controller) Run(ctx context.Context) {
-	ticker := time.NewTicker(100 * time.Millisecond)
+	ticker := time.NewTicker(40 * time.Millisecond)
 	defer ticker.Stop()
 
 	wasPowered := false
@@ -180,6 +180,8 @@ func (c *Controller) Run(ctx context.Context) {
 				piece.Move(breadtris.Down, display.Width, display.Height)
 			case breadtris.RotatePiece:
 				piece.Rotate(display.Width, display.Height)
+			case breadtris.HardDrop:
+    			piece.HardDrop(display.Width, display.Height)
 			default:
 				log.Printf("Unhandled action %v", action)
 			}

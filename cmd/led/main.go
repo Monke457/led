@@ -43,7 +43,8 @@ func main() {
 	serverErr := make(chan error, 1)
 
 	go func() {
-		serverErr <- server.Run("127.0.0.1:8080", c, v.Snapshot)
+		//serverErr <- server.Run("127.0.0.1:8080", c, v.Snapshot)
+		serverErr <- server.Run("0.0.0.0:8080", c, v.Snapshot)
 	}()
 
 	select {

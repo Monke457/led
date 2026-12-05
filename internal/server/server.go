@@ -16,7 +16,6 @@ import (
 	"github.com/Monke457/led/web"
 )
 
-
 func isAuthenticated(r *http.Request) bool {
 	username, password, ok := r.BasicAuth()
 	if !ok {
@@ -46,17 +45,17 @@ func GetDeployedVersion() (string, error) {
 func Run(addr string, c *controller.Controller, snapshot func() [display.Width * display.Height]display.Pixel) error {
 	templates, err := template.ParseFS(web.Assets, "templates/*.html")
 
-    if err != nil {
-        return err
-    }
+	if err != nil {
+		return err
+	}
 
-    mux := http.NewServeMux()
+	mux := http.NewServeMux()
 
-    mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 
 		if !isAuthenticated(r) {
 			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
-            http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+			http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
 			return
 		}
 
@@ -64,10 +63,10 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 
 		err := templates.ExecuteTemplate(w, "index.html", getPageData(c))
 
-        if err != nil {
-            http.Error(w, err.Error(), http.StatusInternalServerError)
-        }
-    })
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
@@ -82,7 +81,7 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 
 		if !isAuthenticated(r) {
 			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
-            http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+			http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
 			return
 		}
 
@@ -119,7 +118,7 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 
 		if !isAuthenticated(r) {
 			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
-            http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+			http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
 			return
 		}
 
@@ -133,11 +132,13 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 		}
 	})
 
+	mux.HandleFunc("GET /breadtris/ws", breadtrisHandler(c))
+
 	mux.HandleFunc("POST /update", func(w http.ResponseWriter, r *http.Request) {
 
 		if !isAuthenticated(r) {
 			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
-            http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+			http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
 			return
 		}
 
@@ -145,7 +146,7 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 
 		if err != nil {
 			log.Printf("Failed to trigger update: %v", err)
-            http.Error(w, "Failed to trigger update", http.StatusInternalServerError)
+			http.Error(w, "Failed to trigger update", http.StatusInternalServerError)
 		} else {
 			w.Header().Set("Content-Type", "text/plain")
 			w.WriteHeader(http.StatusAccepted)
@@ -160,9 +161,9 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 
 	mux.HandleFunc("POST /mode/", modeHandler(templates, c))
 
-    mux.Handle("/static/", http.FileServer(http.FS(web.Assets)))
+	mux.Handle("/static/", http.FileServer(http.FS(web.Assets)))
 
 	protectedMux := http.NewCrossOriginProtection().Handler(mux)
 
-    return http.ListenAndServe(addr, protectedMux)
+	return http.ListenAndServe(addr, protectedMux)
 }

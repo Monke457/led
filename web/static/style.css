@@ -1,0 +1,15 @@
+#breadtris-touchpad {
+    width: 90%;
+    max-width: 400px;
+    height: 200px;
+    margin: 20px auto;
+    background: #203030;
+    border: 2px solid beige;
+    border-radius: 12px;
+
+    touch-action: none;
+    user-select: none;
+
+    display: grid;
+    place-items: center;
+}

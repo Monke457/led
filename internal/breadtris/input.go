@@ -7,4 +7,5 @@ const (
     MoveRight
     MoveDown
     RotatePiece
+	HardDrop
 )

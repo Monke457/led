@@ -140,3 +140,11 @@ func (p *Piece) Rotate(width, height int) bool {
 
 	return true
 }
+
+func (p *Piece) HardDrop(width, height int) int {
+	moves := 0
+	for p.Move(Down, width, height) {
+		moves++
+	}
+	return moves
+}
