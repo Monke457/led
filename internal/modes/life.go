@@ -6,7 +6,7 @@ import (
 	"github.com/Monke457/led/internal/display"
 )
 
-const historyLimit = 32
+const historyLimit = 256
 
 type Board [display.Height][display.Width]bool
 
