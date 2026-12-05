@@ -1,21 +1,21 @@
 package breadtris
 
 const (
-    BoardWidth  = 10
-    BoardHeight = 20
+	BoardWidth  = 10
+	BoardHeight = 20
 )
 
 type Cell struct {
-    Occupied  bool
-    PieceType PieceType
+	Occupied  bool
+	PieceType PieceType
 }
 
 type Board struct {
-    cells [BoardHeight][BoardWidth]Cell
+	cells [BoardHeight][BoardWidth]Cell
 }
 
 func (b *Board) Cells() [BoardHeight][BoardWidth]Cell {
-    return b.cells
+	return b.cells
 }
 
 func (b *Board) CanPlace(p *Piece) bool {

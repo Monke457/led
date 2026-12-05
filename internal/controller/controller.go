@@ -13,70 +13,70 @@ import (
 )
 
 type Controller struct {
-    mu      sync.Mutex
-    display display.Display
-    powered bool
-    mode string
+	mu              sync.Mutex
+	display         display.Display
+	powered         bool
+	mode            string
 	breadtrisInputs chan breadtris.Action
 }
 
 func New(d display.Display) *Controller {
-    return &Controller{
-        display: d,
-        powered: false,
-		mode: "life",
+	return &Controller{
+		display:         d,
+		powered:         false,
+		mode:            "life",
 		breadtrisInputs: make(chan breadtris.Action, 32),
-    }
+	}
 }
 
 func (c *Controller) SendBreadtrisInput(action breadtris.Action) bool {
-    select {
-    case c.breadtrisInputs <- action:
-        return true
-    default:
-        return false
-    }
+	select {
+	case c.breadtrisInputs <- action:
+		return true
+	default:
+		return false
+	}
 }
 
 func (c *Controller) IsPowered() bool {
-    c.mu.Lock()
-    defer c.mu.Unlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 
-    return c.powered
+	return c.powered
 }
 
 func (c *Controller) GetState() (bool, string) {
 	c.mu.Lock()
-    defer c.mu.Unlock()
+	defer c.mu.Unlock()
 
 	return c.powered, c.mode
 }
 
 func (c *Controller) SetPower(on bool) error {
-    c.mu.Lock()
-    defer c.mu.Unlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 
-    c.powered = on
-    return nil
+	c.powered = on
+	return nil
 }
 
 func (c *Controller) GetMode() string {
-    c.mu.Lock()
-    defer c.mu.Unlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 
-    return c.mode
+	return c.mode
 }
 
 func (c *Controller) SetMode(mode string) error {
-    c.mu.Lock()
-    defer c.mu.Unlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 
-    if c.mode == mode {
-        return nil
-    }
+	if c.mode == mode {
+		return nil
+	}
 
-    c.mode = mode
-    return nil
+	c.mode = mode
+	return nil
 }
 
 func (c *Controller) Run(ctx context.Context) {
@@ -90,11 +90,11 @@ func (c *Controller) Run(ctx context.Context) {
 		wasPowered = true
 	}
 
-    defer func() {
+	defer func() {
 		if err := c.display.Clear(); err != nil {
 			log.Printf("Failed to clear display: %v", err)
 		}
-    }()
+	}()
 
 	life := modes.NewLife()
 
@@ -120,10 +120,10 @@ func (c *Controller) Run(ctx context.Context) {
 			}
 
 			if isPowered {
-				var pixels []display.Pixel 
-				
+				var pixels []display.Pixel
+
 				switch mode {
-				case "life": 
+				case "life":
 					pixels = life.Frame()
 					life.Step()
 
@@ -133,23 +133,22 @@ func (c *Controller) Run(ctx context.Context) {
 				case "talsee":
 					pixels = modes.TalseeFrame(phase)
 
-				case "test": 
-					pixels = make([]display.Pixel, display.Width * display.Height)
+				case "test":
+					pixels = make([]display.Pixel, display.Width*display.Height)
 					for i := 0; i < display.Width; i++ {
 						pixels[i*display.Width+i] = display.Pixel{
 							R: uint8(255 - i*8),
-							G: uint8(i*8),
+							G: uint8(i * 8),
 						}
 
 						pixels[i*display.Width+(display.Width-1-i)] = display.Pixel{
 							G: uint8(255 - i*8),
-							B: uint8(i*8),
+							B: uint8(i * 8),
 						}
 					}
 
 				case "talsee-icon":
-    				pixels = modes.TalseeIconFrame(phase)
-
+					pixels = modes.TalseeIconFrame(phase)
 
 				case "breadtris":
 					if game != nil {
@@ -160,7 +159,7 @@ func (c *Controller) Run(ctx context.Context) {
 					}
 
 				default:
-    				pixels = make([]display.Pixel, display.Width*display.Height)
+					pixels = make([]display.Pixel, display.Width*display.Height)
 				}
 
 				phase = (phase + 1) % 128
@@ -176,7 +175,7 @@ func (c *Controller) Run(ctx context.Context) {
 						log.Printf("Failed to render frame: %v", err)
 					} else if mode == "breadtris" {
 						lastBreadtrisFrame = slices.Clone(pixels)
-					}				
+					}
 				}
 			} else if wasPowered {
 				if err := c.display.Clear(); err != nil {
@@ -193,7 +192,7 @@ func (c *Controller) Run(ctx context.Context) {
 				continue
 			}
 
-			game.HandleAction(action)}
+			game.HandleAction(action)
+		}
 	}
 }
-
