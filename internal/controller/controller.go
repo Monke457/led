@@ -97,11 +97,12 @@ func (c *Controller) Run(ctx context.Context) {
     }()
 
 	life := modes.NewLife()
-	board := breadtris.Board{}
-	piece, err := breadtris.NewPiece(breadtris.T)
+
+	game, err := breadtris.NewGame()
 	if err != nil {
-		log.Printf("Unable to create breadtris piece: %v", err)
+		log.Printf("Unable to create Breadtris game: %v", err)
 	}
+
 	phase := 0
 
 	var lastBreadtrisFrame []display.Pixel
@@ -149,11 +150,13 @@ func (c *Controller) Run(ctx context.Context) {
 				case "talsee-icon":
     				pixels = modes.TalseeIconFrame(phase)
 
+
 				case "breadtris":
-					if piece != nil {
-						pixels = modes.BreadtrisFrame(piece, 11, 12)
+					if game != nil {
+						board, piece := game.Snapshot()
+						pixels = modes.BreadtrisFrame(&board, piece, 11, 12)
 					} else {
-						pixels = make([]display.Pixel, display.Width * display.Height)
+						pixels = make([]display.Pixel, display.Width*display.Height)
 					}
 
 				default:
@@ -185,25 +188,12 @@ func (c *Controller) Run(ctx context.Context) {
 
 		case action := <-c.breadtrisInputs:
 			isPowered, mode := c.GetState()
-			if !isPowered || mode != "breadtris" || piece == nil {
+
+			if !isPowered || mode != "breadtris" || game == nil {
 				continue
 			}
 
-			switch action {
-			case breadtris.MoveLeft:
-				piece.Move(breadtris.Left, &board)
-			case breadtris.MoveRight:
-				piece.Move(breadtris.Right, &board)
-			case breadtris.MoveDown:
-				piece.Move(breadtris.Down, &board)
-			case breadtris.RotatePiece:
-				piece.Rotate(&board)
-			case breadtris.HardDrop:
-    			piece.HardDrop(&board)
-			default:
-				log.Printf("Unhandled action %v", action)
-			}
-		}
+			game.HandleAction(action)}
 	}
 }
 

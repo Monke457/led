@@ -85,6 +85,10 @@ func (p *Piece) Cells() [4]Point {
     return shape
 }
 
+func (p *Piece) Type() PieceType {
+    return p.pieceType
+}
+
 func (p *Piece) outOfBounds() bool {
 	for _, point := range p.Cells() {
 		if point.X < 0 || point.X >= BoardWidth || point.Y < 0 || point.Y >= BoardHeight {
