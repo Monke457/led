@@ -1,27 +1,52 @@
-const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-
-const socket = new WebSocket(
-    `${protocol}//${window.location.host}/breadtris/ws`
-);
+const protocol = window.location.protocol === "https:"
+    ? "wss:"
+    : "ws:";
 
 const status = document.getElementById("breadtris-status");
 
-socket.addEventListener("open", () => {
-    status.textContent = "Connected";
-});
+let socket = null;
 
-socket.addEventListener("close", () => {
-    status.textContent = "Disconnected";
-});
+function connect() {
+    if (document.hidden) return;
 
-socket.addEventListener("error", () => {
-    status.textContent = "Connection error";
-});
-
-function sendAction(action) {
-    if (socket.readyState !== WebSocket.OPEN) {
+    if (socket &&
+        (socket.readyState === WebSocket.OPEN ||
+         socket.readyState === WebSocket.CONNECTING)) {
         return;
     }
+
+    status.textContent = "Connecting...";
+
+    const ws = new WebSocket(
+        `${protocol}//${window.location.host}/breadtris/ws`
+    );
+
+    socket = ws;
+
+    ws.addEventListener("open", () => {
+        if (socket !== ws) return;
+        status.textContent = "Connected";
+    });
+
+    ws.addEventListener("close", () => {
+        if (socket !== ws) return;
+
+        stopGesture();
+        status.textContent = "Disconnected";
+
+        setTimeout(connect, 1000);
+    });
+
+    ws.addEventListener("error", () => {
+        if (socket !== ws) return;
+        status.textContent = "Connection error";
+    });
+}
+
+function sendAction(action) {
+	if (!socket || socket.readyState !== WebSocket.OPEN) {
+   		return;
+	}
 
     socket.send(JSON.stringify({ action }));
 }
@@ -206,5 +231,15 @@ touchpad.addEventListener("lostpointercapture", event => {
 window.addEventListener("blur", stopGesture);
 
 document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopGesture();
+    if (document.hidden) {
+        stopGesture();
+
+        const previousSocket = socket;
+        socket = null;
+        previousSocket?.close();
+    } else {
+        connect();
+    }
 });
+
+connect();
