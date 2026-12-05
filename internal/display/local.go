@@ -58,7 +58,6 @@ func (d *LocalDisplay) Render(pixels []Pixel) error {
 		x := i % Width
 		y := i / Width
 
-		pixel = ditherPixel(pixel, x, y, brightness)
 		buff[physicalIndex(x, y)] = encodePixel(pixel)
 	}
 
