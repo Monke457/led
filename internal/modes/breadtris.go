@@ -23,7 +23,9 @@ func renderCell(frame []display.Pixel, x, y int, colour display.Pixel) {
 	frame[y*display.Width+x] = colour
 }
 
-func BreadtrisFrame(board *breadtris.Board, piece *breadtris.Piece, next breadtris.PieceType, offsetX, offsetY int) []display.Pixel {
+func BreadtrisFrame(board *breadtris.Board, piece *breadtris.Piece, next breadtris.PieceType,
+    held breadtris.PieceType, hasHeld bool, offsetX, offsetY int) []display.Pixel {
+
 	frame := make([]display.Pixel, display.Width*display.Height)
 
 	// Render locked cells
@@ -45,6 +47,10 @@ func BreadtrisFrame(board *breadtris.Board, piece *breadtris.Piece, next breadtr
 
 	if piece != nil {
 		renderPiecePreview(frame, next, offsetX + 6, offsetY - 6)
+	}
+
+	if hasHeld {
+		renderPiecePreview(frame, held, offsetX, offsetY - 6)
 	}
 
 	return frame

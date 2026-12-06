@@ -8,5 +8,6 @@ const (
 	MoveDown
 	RotatePiece
 	HardDrop
+    HoldPiece
 	RestartGame
 )

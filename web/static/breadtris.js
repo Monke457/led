@@ -68,6 +68,10 @@ const fastInterval = 80;
 const softDropDelay = 180;
 const softDropInterval = 120;
 
+const doubleTapInterval = 300;
+const maxTapDuration = 200;
+const tapThreshold = 12;
+
 let startX = 0;
 let startY = 0;
 let currentX = 0;
@@ -82,6 +86,9 @@ let lastDirection = null;
 let currentY = 0;
 let softDropTimer = null;
 let softDropStarted = false;
+
+let lastTapAt = null;
+let touchStartedAt = 0;
 
 function updateHorizontal() {
     const dx = currentX - startX;
@@ -154,6 +161,8 @@ touchpad.addEventListener("pointerdown", event => {
 
     activePointer = event.pointerId;
 
+	touchStartedAt = performance.now();
+
     startX = event.clientX;
     startY = event.clientY;
     currentX = startX;
@@ -206,6 +215,31 @@ touchpad.addEventListener("pointermove", event => {
 touchpad.addEventListener("pointerup", event => {
     if (event.pointerId !== activePointer) return;
 
+    const now = performance.now();
+
+    const distance = Math.hypot(
+        event.clientX - startX,
+        event.clientY - startY
+    );
+
+    const isTap =
+        gestureAxis === null &&
+        distance < tapThreshold &&
+        now - touchStartedAt <= maxTapDuration;
+
+    if (isTap) {
+        if (lastTapAt !== null &&
+            now - lastTapAt <= doubleTapInterval) {
+
+            sendAction("hold");
+            lastTapAt = null;
+        } else {
+            lastTapAt = now;
+        }
+    } else {
+        lastTapAt = null;
+    }
+
     if (gestureAxis === "down" &&
         !softDropStarted &&
         event.clientY - startY >= threshold) {
@@ -219,20 +253,26 @@ touchpad.addEventListener("pointerup", event => {
 touchpad.addEventListener("pointercancel", event => {
     if (event.pointerId === activePointer) {
         stopGesture();
+		lastTapAt = null;
     }
 });
 
 touchpad.addEventListener("lostpointercapture", event => {
     if (event.pointerId === activePointer) {
         stopGesture();
+		lastTapAt = null;
     }
 });
 
-window.addEventListener("blur", stopGesture);
+window.addEventListener("blur", () => {
+    stopGesture();
+    lastTapAt = null;
+});
 
 document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
         stopGesture();
+        lastTapAt = null;
 
         const previousSocket = socket;
         socket = null;

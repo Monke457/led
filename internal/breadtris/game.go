@@ -8,6 +8,10 @@ type Game struct {
 	gameOver bool
 	bag Bag
 	next PieceType
+
+	held     PieceType
+    hasHeld  bool
+    holdUsed bool
 }
 
 func NewGame() (*Game, error) {
@@ -52,6 +56,9 @@ func (g *Game) HandleAction(action Action) {
 	case HardDrop:
 		g.active.HardDrop(&g.board)
 		g.lockAndSpawn()
+
+	case HoldPiece:
+    	g.holdPiece()
 	}
 }
 
@@ -59,23 +66,29 @@ func (g *Game) NextPiece() PieceType {
     return g.next
 }
 
-func (g *Game) spawnNext() {
-    piece, err := NewPiece(g.next)
+func (g *Game) spawnPiece(pieceType PieceType) bool {
+    piece, err := NewPiece(pieceType)
     if err != nil {
         log.Printf("Failed to create new piece: %v", err)
         g.gameOver = true
         g.active = nil
-        return
+        return false
     }
 
     if !g.board.CanPlace(piece) {
         g.gameOver = true
         g.active = nil
-        return
+        return false
     }
 
     g.active = piece
-    g.next = g.bag.Next()
+    return true
+}
+
+func (g *Game) spawnNext() {
+    if g.spawnPiece(g.next) {
+        g.next = g.bag.Next()
+    }
 }
 
 func (g *Game) lockAndSpawn() {
@@ -92,7 +105,35 @@ func (g *Game) lockAndSpawn() {
         log.Printf("Cleared %d lines!", cleared)
     }
 
+	g.holdUsed = false
+
     g.spawnNext()
+}
+
+func (g *Game) holdPiece() {
+    if g.holdUsed || g.active == nil || g.gameOver {
+        return
+    }
+
+    current := g.active.Type()
+
+    if !g.hasHeld {
+        g.held = current
+        g.hasHeld = true
+
+        g.spawnNext()
+    } else {
+        previous := g.held
+        g.held = current
+
+        g.spawnPiece(previous)
+    }
+
+    g.holdUsed = true
+}
+
+func (g *Game) HeldPiece() (PieceType, bool) {
+    return g.held, g.hasHeld
 }
 
 func (g *Game) Snapshot() (Board, *Piece) {
