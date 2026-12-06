@@ -6,6 +6,7 @@ import (
 )
 
 var backgroundColour = display.Pixel{R: 90, G: 90, B: 90}
+var ghostColour = display.Pixel{R: 180, G: 180, B: 180}
 
 var pieceColours = map[breadtris.PieceType]display.Pixel{
 	breadtris.T: {R: 180, G: 0, B: 255},
@@ -19,9 +20,9 @@ var pieceColours = map[breadtris.PieceType]display.Pixel{
 
 func dimColour(colour display.Pixel) display.Pixel {
     return display.Pixel{
-        R: colour.R / 2,
-        G: colour.G / 2,
-        B: colour.B / 2,
+        R: colour.R / 10,
+        G: colour.G / 10,
+        B: colour.B / 10,
     }
 }
 
