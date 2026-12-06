@@ -17,9 +17,7 @@ type BreadtrisInput struct {
 
 func breadtrisHandler(c *controller.Controller) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !isAuthenticated(r) {
-			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		if !requireAdmin(w, r) {
 			return
 		}
 

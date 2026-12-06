@@ -1,7 +1,6 @@
 package server
 
 import (
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"html/template"
@@ -15,23 +14,6 @@ import (
 	"github.com/Monke457/led/internal/updater"
 	"github.com/Monke457/led/web"
 )
-
-func isAuthenticated(r *http.Request) bool {
-	username, password, ok := r.BasicAuth()
-	if !ok {
-		return false
-	}
-	if username != os.Getenv("BREADWALL_USERNAME") {
-		return false
-	}
-	if os.Getenv("BREADWALL_PASSWORD") == "" {
-		return false
-	}
-	if subtle.ConstantTimeCompare([]byte(password), []byte(os.Getenv("BREADWALL_PASSWORD"))) == 0 {
-		return false
-	}
-	return true
-}
 
 func GetDeployedVersion() (string, error) {
 	version, err := os.ReadFile("bin/deployed-version")
@@ -52,16 +34,54 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		switch getRole(r) {
+		case RoleAdmin:
+			http.Redirect(w, r, "/admin", http.StatusSeeOther)
 
-		if !isAuthenticated(r) {
-			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
-			http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+		case RolePlayer:
+			http.Redirect(w, r, "/games", http.StatusSeeOther)
+
+		default:
+			unauthorized(w)
+		}
+	})
+
+	mux.HandleFunc("GET /admin", func(w http.ResponseWriter, r *http.Request) {
+		if !requireAdmin(w, r) {
 			return
 		}
 
 		w.Header().Set("Cache-Control", "no-store")
 
 		err := templates.ExecuteTemplate(w, "index.html", getPageData(c))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+
+
+	mux.HandleFunc("GET /games", func(w http.ResponseWriter, r *http.Request) {
+		if !requireAuth(w, r) {
+			return
+		}
+
+		w.Header().Set("Cache-Control", "no-store")
+
+		err := templates.ExecuteTemplate(w, "games.html", getRole(r) == RoleAdmin)
+
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+
+	mux.HandleFunc("GET /games/breadtris/play", func(w http.ResponseWriter, r *http.Request) {
+		if !requireAdmin(w, r) {
+			return
+		}
+
+		w.Header().Set("Cache-Control", "no-store")
+
+		err := templates.ExecuteTemplate(w, "breadtris.html", nil)
 
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -79,9 +99,7 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 
 	mux.HandleFunc("GET /update/status", func(w http.ResponseWriter, r *http.Request) {
 
-		if !isAuthenticated(r) {
-			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
-			http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+		if !requireAdmin(w, r) {
 			return
 		}
 
@@ -116,9 +134,7 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 
 	mux.HandleFunc("GET /frame", func(w http.ResponseWriter, r *http.Request) {
 
-		if !isAuthenticated(r) {
-			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
-			http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+		if !requireAdmin(w, r) {
 			return
 		}
 
@@ -136,9 +152,7 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 
 	mux.HandleFunc("POST /update", func(w http.ResponseWriter, r *http.Request) {
 
-		if !isAuthenticated(r) {
-			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
-			http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+		if !requireAdmin(w, r) {
 			return
 		}
 

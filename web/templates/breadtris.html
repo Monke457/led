@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Breadtris</title>
+
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/breadtris.js" defer></script>
+</head>
+
+<body class="game-controller">
+
+    <header class="controller-header">
+        <h2>Breadtris</h2>
+        <span id="breadtris-status">Connecting...</span>
+    </header>
+
+    <div id="breadtris-touchpad">
+        Swipe here
+    </div>
+
+    <div class="gesture-instructions">
+        <span>↔ Move</span>
+        <span>↑ Rotate</span>
+        <span>↓ Drag: Soft drop</span>
+        <span>↓ Flick: Hard drop</span>
+        <span>Double tap: Hold</span>
+    </div>
+
+    <div id="breadtris-controls">
+        <button data-action="restart">Restart</button>
+        <a href="/games">Leave game</a>
+    </div>
+
+</body>
+</html>

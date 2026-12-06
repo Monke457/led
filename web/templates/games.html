@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Breadwall Games</title>
+
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body style="text-align:center; background-color:darkslategrey; color:beige; font-family:system-ui">
+
+    <h1>Breadwall</h1>
+    <p>Choose your game</p>
+
+    <div class="game-card">
+        <h2>Breadtris</h2>
+        <p>1–3 players</p>
+        <p>Stack, survive and get the bread.</p>
+
+		{{if .}}
+			<a href="/games/breadtris/play">Play Breadtris</a>
+		{{else}}
+			<button disabled>Join lobby</button>
+		{{end}}
+    </div>
+
+    {{if .}}
+        <p><a href="/admin">Admin dashboard</a></p>
+    {{end}}
+
+</body>
+</html>

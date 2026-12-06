@@ -13,3 +13,90 @@
     display: grid;
     place-items: center;
 }
+
+.game-card {
+    width: 80%;
+    max-width: 320px;
+    margin: 24px auto;
+    padding: 20px;
+    background: #203030;
+    border: 1px solid beige;
+    border-radius: 12px;
+}
+
+a {
+    color: beige;
+}
+
+.game-controller {
+    box-sizing: border-box;
+    min-height: 100dvh;
+    margin: 0;
+    padding: 16px;
+
+    background: darkslategrey;
+    color: beige;
+    font-family: system-ui;
+
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.controller-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.controller-header h2 {
+    margin: 0;
+}
+
+#breadtris-status {
+    font-size: 0.8rem;
+}
+
+#breadtris-touchpad {
+    flex: 1;
+    min-height: 200px;
+
+    background: #203030;
+    border: 1px solid beige;
+    border-radius: 12px;
+
+    touch-action: none;
+    user-select: none;
+
+    display: grid;
+    place-items: center;
+
+    color: #849c96;
+}
+
+.gesture-instructions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 16px;
+
+    font-size: 0.8rem;
+}
+
+#breadtris-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+#breadtris-controls button,
+#breadtris-controls a {
+    background: #203030;
+    color: beige;
+    border: 1px solid beige;
+    border-radius: 8px;
+
+    padding: 12px 24px;
+    font: inherit;
+    text-decoration: none;
+}

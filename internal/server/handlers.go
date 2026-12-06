@@ -40,9 +40,7 @@ func powerHandler(templates *template.Template, c *controller.Controller) http.H
 
     return func(w http.ResponseWriter, r *http.Request) {
 
-		if !isAuthenticated(r) {
-			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
-            http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+		if !requireAdmin(w, r) {
 			return
 		}
 
@@ -68,9 +66,7 @@ func modeHandler(templates *template.Template, c *controller.Controller) http.Ha
 
     return func(w http.ResponseWriter, r *http.Request) {
 
-		if !isAuthenticated(r) {
-			w.Header().Set("WWW-Authenticate", `Basic realm="Breadwall"`)
-            http.Error(w, "Unauthorized to request update", http.StatusUnauthorized)
+		if !requireAdmin(w, r) {
 			return
 		}
 
