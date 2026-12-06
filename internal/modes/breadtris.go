@@ -5,8 +5,7 @@ import (
 	"github.com/Monke457/led/internal/display"
 )
 
-var backgroundColour = display.Pixel{R: 90, G: 90, B: 90}
-var ghostColour = display.Pixel{R: 180, G: 180, B: 180}
+var ghostColour = display.Pixel{R: 90, G: 90, B: 90}
 
 var pieceColours = map[breadtris.PieceType]display.Pixel{
 	breadtris.T: {R: 180, G: 0, B: 255},
@@ -30,15 +29,6 @@ func BreadtrisFrame(board *breadtris.Board, piece *breadtris.Piece, next breadtr
     held breadtris.PieceType, hasHeld bool, offsetX, offsetY int) []display.Pixel {
 
 	frame := make([]display.Pixel, display.Width*display.Height)
-
-	// Playing field
-	renderBackground(frame, offsetX, offsetY, breadtris.BoardWidth, breadtris.BoardHeight)
-
-	// Hold area
-	renderBackground(frame, offsetX, offsetY-6, 4, 4)
-
-	// Next piece area
-	renderBackground(frame, offsetX+6, offsetY-6, 4, 4)
 
 	// Render locked cells
 	for y, row := range board.Cells() {
@@ -104,13 +94,5 @@ func renderPiecePreview(frame []display.Pixel, pieceType breadtris.PieceType, of
 
     for _, cell := range cells {
         renderCell(frame, offsetX + cell.X - minX + paddingX, offsetY + cell.Y - minY + paddingY, pieceColours[pieceType])
-    }
-}
- 
-func renderBackground(frame []display.Pixel, offsetX, offsetY int, width, height int) {
-    for y := 0; y < height; y++ {
-        for x := 0; x < width; x++ {
-            renderCell(frame, offsetX + x, offsetY + y, backgroundColour)
-        }
     }
 }
