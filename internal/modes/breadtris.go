@@ -6,7 +6,7 @@ import (
 )
 
 var backgroundColour = display.Pixel{R: 90, G: 90, B: 90}
-var ghostColour = display.Pixel{R: 90, G: 90, B: 90}
+var ghostColour = display.Pixel{R: 180, G: 180, B: 180}
 
 var pieceColours = map[breadtris.PieceType]display.Pixel{
 	breadtris.T: {R: 180, G: 0, B: 255},
@@ -32,13 +32,13 @@ func BreadtrisFrame(board *breadtris.Board, piece *breadtris.Piece, next breadtr
 	frame := make([]display.Pixel, display.Width*display.Height)
 
 	// Playing field
-	//renderBackground(frame, offsetX, offsetY, breadtris.BoardWidth, breadtris.BoardHeight)
+	renderBackground(frame, offsetX, offsetY, breadtris.BoardWidth, breadtris.BoardHeight)
 
 	// Hold area
-	//renderBackground(frame, offsetX, offsetY-6, 4, 4)
+	renderBackground(frame, offsetX, offsetY-6, 4, 4)
 
 	// Next piece area
-	//renderBackground(frame, offsetX+6, offsetY-6, 4, 4)
+	renderBackground(frame, offsetX+6, offsetY-6, 4, 4)
 
 	// Render locked cells
 	for y, row := range board.Cells() {
