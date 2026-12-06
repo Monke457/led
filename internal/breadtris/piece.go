@@ -189,3 +189,10 @@ func (p *Piece) HardDrop(board *Board) int {
 	}
 	return moves
 }
+
+func (p *Piece) LandingCells(board *Board) [4]Point {
+    ghost := *p
+    ghost.HardDrop(board)
+
+    return ghost.Cells()
+}
