@@ -59,33 +59,40 @@ func (g *Game) NextPiece() PieceType {
     return g.next
 }
 
+func (g *Game) spawnNext() {
+    piece, err := NewPiece(g.next)
+    if err != nil {
+        log.Printf("Failed to create new piece: %v", err)
+        g.gameOver = true
+        g.active = nil
+        return
+    }
+
+    if !g.board.CanPlace(piece) {
+        g.gameOver = true
+        g.active = nil
+        return
+    }
+
+    g.active = piece
+    g.next = g.bag.Next()
+}
+
 func (g *Game) lockAndSpawn() {
-	if !g.board.Lock(g.active) {
-		log.Printf("Failed to lock the active piece %v. Exiting game.", g.active)
-		g.gameOver = true
-		g.active = nil
-		return
-	}
+    if !g.board.Lock(g.active) {
+        log.Printf("Failed to lock active piece.")
+        g.gameOver = true
+        g.active = nil
+        return
+    }
 
-	cleared := g.board.ClearLines()
-	if cleared > 0 {
-		log.Printf("Cleared %d lines!", cleared)
-	}
+    cleared := g.board.ClearLines()
 
-	piece, err := NewPiece(g.bag.Next())
-	if err != nil {
-		log.Printf("Failed to create a new piece %v. Exiting game.", err)
-		g.gameOver = true
-		g.active = nil
-		return
-	}
+    if cleared > 0 {
+        log.Printf("Cleared %d lines!", cleared)
+    }
 
-	if g.board.CanPlace(piece) {
-		g.active = piece
-	} else {
-		g.gameOver = true
-		g.active = nil
-	}
+    g.spawnNext()
 }
 
 func (g *Game) Snapshot() (Board, *Piece) {
