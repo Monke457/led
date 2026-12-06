@@ -18,14 +18,6 @@ var pieceColours = map[breadtris.PieceType]display.Pixel{
 	breadtris.L: {R: 255, G: 128, B: 0},
 }
 
-func dimColour(colour display.Pixel) display.Pixel {
-    return display.Pixel{
-        R: colour.R / 10,
-        G: colour.G / 10,
-        B: colour.B / 10,
-    }
-}
-
 func renderCell(frame []display.Pixel, x, y int, colour display.Pixel) {
 	if x < 0 || x >= display.Width || y < 0 || y >= display.Height {
 		return
@@ -60,7 +52,7 @@ func BreadtrisFrame(board *breadtris.Board, piece *breadtris.Piece, next breadtr
 
 	// Render ghost piece
 	if piece != nil {
-		colour := dimColour(pieceColours[piece.Type()])
+		colour := ghostColour
 
 		for _, cell := range piece.LandingCells(board) {
 			renderCell(frame, cell.X + offsetX, cell.Y + offsetY, colour)
