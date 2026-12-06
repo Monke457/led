@@ -156,7 +156,7 @@ func (c *Controller) Run(ctx context.Context) {
 				case "breadtris":
 					if game != nil {
 						board, piece := game.Snapshot()
-						pixels = modes.BreadtrisFrame(&board, piece, 11, 12)
+						pixels = modes.BreadtrisFrame(&board, piece, game.NextPiece(), 11, 12)
 					} else {
 						pixels = make([]display.Pixel, display.Width*display.Height)
 					}

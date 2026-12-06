@@ -23,7 +23,7 @@ func renderCell(frame []display.Pixel, x, y int, colour display.Pixel) {
 	frame[y*display.Width+x] = colour
 }
 
-func BreadtrisFrame(board *breadtris.Board, piece *breadtris.Piece, offsetX, offsetY int) []display.Pixel {
+func BreadtrisFrame(board *breadtris.Board, piece *breadtris.Piece, next breadtris.PieceType, offsetX, offsetY int) []display.Pixel {
 	frame := make([]display.Pixel, display.Width*display.Height)
 
 	// Render locked cells
@@ -43,5 +43,39 @@ func BreadtrisFrame(board *breadtris.Board, piece *breadtris.Piece, offsetX, off
 		}
 	}
 
+	if piece != nil {
+		renderPiecePreview(frame, next, offsetX + 6, offsetY - 6)
+	}
+
 	return frame
+}
+
+func renderPiecePreview(frame []display.Pixel, pieceType breadtris.PieceType, offsetX, offsetY int) {
+    piece, err := breadtris.NewPiece(pieceType)
+    if err != nil {
+        return
+    }
+
+    cells := piece.Cells()
+
+    minX, maxX := cells[0].X, cells[0].X
+    minY, maxY := cells[0].Y, cells[0].Y
+
+    for _, cell := range cells {
+        minX = min(minX, cell.X)
+        maxX = max(maxX, cell.X)
+        minY = min(minY, cell.Y)
+        maxY = max(maxY, cell.Y)
+    }
+
+    width := maxX - minX + 1
+    height := maxY - minY + 1
+
+    // Centre the piece within a 4x4 preview area
+    paddingX := (4 - width) / 2
+    paddingY := (4 - height) / 2
+
+    for _, cell := range cells {
+        renderCell(frame, offsetX + cell.X - minX + paddingX, offsetY + cell.Y - minY + paddingY, pieceColours[pieceType])
+    }
 }

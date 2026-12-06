@@ -3,10 +3,11 @@ package breadtris
 import "log"
 
 type Game struct {
-	board    Board
-	active   *Piece
+	board Board
+	active *Piece
 	gameOver bool
-	bag      Bag
+	bag Bag
+	next PieceType
 }
 
 func NewGame() (*Game, error) {
@@ -18,6 +19,7 @@ func NewGame() (*Game, error) {
 	}
 
 	g.active = piece
+	g.next = g.bag.Next()
 
 	return g, nil
 }
@@ -51,6 +53,10 @@ func (g *Game) HandleAction(action Action) {
 		g.active.HardDrop(&g.board)
 		g.lockAndSpawn()
 	}
+}
+
+func (g *Game) NextPiece() PieceType {
+    return g.next
 }
 
 func (g *Game) lockAndSpawn() {
