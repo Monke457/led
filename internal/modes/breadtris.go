@@ -6,7 +6,7 @@ import (
 )
 
 var backgroundColour = display.Pixel{R: 90, G: 90, B: 90}
-var ghostColour = display.Pixel{R: 180, G: 180, B: 180}
+var ghostColour = display.Pixel{R: 90, G: 90, B: 90}
 
 var pieceColours = map[breadtris.PieceType]display.Pixel{
 	breadtris.T: {R: 180, G: 0, B: 255},
