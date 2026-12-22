@@ -1,4 +1,4 @@
-// Reel Rally uses Breadlab without opening the display or the Critter database.
+// Sloppy Jalopy uses Breadlab without opening the display or the Critter database.
 package main
 
 import (
@@ -13,7 +13,7 @@ import (
 )
 
 func main() {
-	addr := flag.String("addr", "127.0.0.1:8091", "Reel Rally listen address")
+	addr := flag.String("addr", "127.0.0.1:8091", "Sloppy Jalopy listen address")
 
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

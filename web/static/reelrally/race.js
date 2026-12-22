@@ -126,6 +126,8 @@ function use(p) {
       x: p.x + (n === 1 ? 36 : -38),
       y: p.y - 27,
       v: n === 1 ? 920 : 0,
+      vy: n === 1 ? -72 : 0,
+      deck: null,
       life: n === 1 ? 4 : 10,
     });
   if (n === 2) {
@@ -158,6 +160,65 @@ function use(p) {
     } else {
       turbo(p, 1);
     }
+  }
+}
+// Pies skim after landing. TNT stays where it lands, including on moving lifts.
+function moveShot(s, dt) {
+  const clearance = s.v ? 27 : 19;
+  const previous = s.y + clearance;
+  s.x += s.v * dt;
+  s.life -= dt;
+  s.vy += 850 * dt;
+  s.y += s.vy * dt;
+  if (s.deck && (s.x < s.deck.a || s.x > s.deck.b)) s.deck = null;
+  if (!s.deck && s.vy >= 0)
+    s.deck = landingDeck(s.x, previous, s.y + clearance);
+  if (s.deck) {
+    s.y = s.deck.y - clearance;
+    s.vy = 0;
+  } else if (!gap(s.x) && s.y + clearance >= height(s.x) && s.vy >= 0) {
+    s.y = height(s.x) - clearance;
+    s.vy = 0;
+  } else if (s.y > 480) s.life = 0;
+}
+
+// A jump can connect on the way up, from the side, or on the way down.
+function bounce(p) {
+  p.vy = -306;
+  p.a = p.turn = 0;
+  p.safe = max(p.safe, 0.32);
+  turbo(p, 0.6);
+  say(p, "BONK!");
+}
+function jumpAttack(p, previousY) {
+  if (p.stun) return;
+  for (let q of racers) {
+    if (
+      q === p ||
+      q.finish ||
+      q.loop ||
+      q.shield ||
+      q.safe ||
+      abs(p.x - q.x) >= 52
+    )
+      continue;
+    // If both are airborne the higher kart gets the stomp.
+    if (q.air && p.y > q.y) continue;
+    if (min(previousY, p.y) > q.y + 30 || max(previousY, p.y) < q.y - 39)
+      continue;
+    crash(q);
+    bounce(p);
+    return;
+  }
+  // A direct jump onto a roaming enemy or obstacle clears it for this player.
+  for (let o of things) {
+    if (o.type !== "hazard" || o.used[p.i] || abs(o.x - p.x) > 30) continue;
+    const base = height(o.x) - hazardLift(o);
+    if (min(previousY, p.y) > base + 26 || max(previousY, p.y) < base - 35)
+      continue;
+    o.used[p.i] = true;
+    bounce(p);
+    return;
   }
 }
 function hazardLift(o) {
@@ -242,23 +303,7 @@ function step(dt, inputs) {
       p.y += p.vy * dt;
       let upper = landingDeck(p.x, y, p.y),
         land = upper ? upper.y : road;
-      if (p.vy > 0)
-        for (let q of racers)
-          if (
-            q !== p &&
-            !q.finish &&
-            !q.loop &&
-            abs(p.x - q.x) < 50 &&
-            y <= q.y - 38 &&
-            p.y >= q.y - 38 &&
-            !q.shield &&
-            !q.safe
-          ) {
-            crash(q);
-            p.vy = -306;
-            turbo(p, 0.6);
-            say(p, "BONK!");
-          }
+      jumpAttack(p, y);
       if (p.vy >= 0 && (upper || (!g && y <= land + 9 && p.y >= land))) {
         p.y = land;
         p.air = false;
@@ -315,9 +360,8 @@ function step(dt, inputs) {
     }
   }
   for (let s of shots) {
-    s.x += s.v * dt;
-    s.life -= dt;
-    if (s.v) s.y = height(s.x) - 29;
+    moveShot(s, dt);
+    if (s.life <= 0) continue;
     for (let p of racers)
       if (
         p !== s.owner &&

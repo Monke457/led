@@ -15,10 +15,10 @@ and eventually experimenting with other generative effects and sensors.
 
 ## Breadlab development entry point
 
-Breadlab coordinates the sibling Breadwall, Critter Chaos and Reel Rally applications.
+Breadlab coordinates the sibling Breadwall, Critter Chaos and Sloppy Jalopy applications.
 All three share the existing Go module, web server package, authentication and assets.
 
-Critter Chaos and Reel Rally remain independent of the physical LED matrix.
+Critter Chaos and Sloppy Jalopy remain independent of the physical LED matrix.
 
 Run this from the repository root:
 
@@ -28,7 +28,7 @@ go run ./cmd/breadlab
 
 The default virtual display works on a laptop without LED hardware. One process
 serves Breadwall at **http://localhost:8080**, Critter Chaos at
-**http://localhost:8090** and [Reel Rally](docs/reelrally.md) at **http://localhost:8091**. All listeners use the existing
+**http://localhost:8090** and [Sloppy Jalopy](docs/reelrally.md) at **http://localhost:8091**. All listeners use the existing
 `BREADWALL_USERNAME`, `BREADWALL_PASSWORD` and
 `BREADWALL_PLAYER_PASSWORD` environment variables. Critter Chaos allows both the
 admin role and the `player` role, as with the existing games page; it has
@@ -43,7 +43,7 @@ Individual launchers use the **same** infrastructure, but start only their own a
 ```sh
 go run ./cmd/led                        # Breadwall only
 go run ./cmd/critter -addr 0.0.0.0:8090  # Critter Chaos only
-go run ./cmd/reelrally -addr 0.0.0.0:8091  # Reel Rally only, available to the TV
+go run ./cmd/reelrally -addr 0.0.0.0:8091  # Sloppy Jalopy only, available to the TV
 ```
 
 Do not run the same application twice against the same port/save. Breadlab

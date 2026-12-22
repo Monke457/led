@@ -206,7 +206,50 @@ const scores = [
     ],
     "organ",
   ],
+  // Garage theme. A stop-time pickup, two horn calls and a descending turnaround.
+  [
+    136,
+    60,
+    0.65,
+    [0, 0, 5, 7, 0, 9, 2, 7],
+    [
+      7,
+      null,
+      4,
+      7,
+      12,
+      null,
+      12,
+      14,
+      15,
+      16,
+      null,
+      12,
+      9,
+      7,
+      4,
+      null,
+      5,
+      9,
+      12,
+      null,
+      14,
+      12,
+      9,
+      5,
+      7,
+      null,
+      11,
+      14,
+      17,
+      14,
+      11,
+      7,
+    ],
+    "reed",
+  ],
 ];
+const garageTheme = scores.length - 1;
 let audio,
   master,
   band,
@@ -363,11 +406,11 @@ function fx(name) {
   }
 }
 function playBeat(t, n) {
-  const [bpm, key, swing, roots, melody, timbre] = scores[map],
+  const [bpm, key, swing, roots, melody, timbre] = scores[song],
     d = 60 / bpm;
   let bar = floor(n / 4) % 8,
     k = n % 4,
-    minor = map === 3,
+    minor = song === 3,
     root = roots[bar],
     answer = bar >= 4;
   const hz = (m) => 440 * 2 ** ((key + m - 69) / 12);
@@ -381,7 +424,7 @@ function playBeat(t, n) {
   for (let m of [third, 7, 10])
     play(
       root + m - 12,
-      t + d * (map === 1 ? 0.5 : swing),
+      t + d * (song === 1 ? 0.5 : swing),
       d * 0.45,
       0.044,
       "pluck",
@@ -425,7 +468,8 @@ function mixer() {
       0.05,
     );
   });
-  let current = active && clock >= 0 ? map : -1;
+  let current =
+    sound && mode === "menu" ? garageTheme : active && clock >= 0 ? map : -1;
   if (song !== current) {
     if (band) band.disconnect();
     song = current;
@@ -433,7 +477,7 @@ function mixer() {
     nextBeat = t + 0.015;
     if (song >= 0) {
       band = audio.createGain();
-      band.gain.value = 0.7;
+      band.gain.value = song === garageTheme ? 0.56 : 0.7;
       band.connect(master);
     }
   }

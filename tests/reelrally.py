@@ -1,4 +1,4 @@
-"""Run with Playwright and Chromium with BREADWALL_PLAYER_PASSWORD set and Reel Rally running."""
+"""Run with Playwright and Chromium with BREADWALL_PLAYER_PASSWORD set and Sloppy Jalopy running."""
 import os
 from playwright.sync_api import sync_playwright
 
@@ -11,6 +11,12 @@ with sync_playwright() as pw:
     p.on('pageerror', lambda err: errors.append(str(err)))
     p.goto(url)
     p.wait_for_function('buttons.length > 2')
+    assert p.title().startswith('Sloppy Jalopy!')
+    p.mouse.click(640, 95)
+    p.wait_for_function('ready() && song === garageTheme', timeout=3000)
+    p.evaluate('window.meter=audio.createAnalyser();band.connect(meter)')
+    p.wait_for_function("""()=>{let data=new Float32Array(meter.fftSize)
+        meter.getFloatTimeDomainData(data);return data.some(x=>Math.abs(x)>.003)}""",timeout=3000)
     p.keyboard.press('t')
     p.wait_for_function('mode==="test"')
     p.keyboard.press('Escape')
@@ -41,7 +47,7 @@ with sync_playwright() as pw:
     assert p.evaluate('''()=>{
         begin();clock=1;let [p,q]=racers;p.x=q.x;p.air=true;p.y=132;p.vy=300
         for(let j=0;j<6;j++)step(1/120,[0,0,0])
-        return q.stun>0&&p.vy<0
+        return q.stun>0&&p.vy<0&&!p.stun&&p.safe>0
     }''')
     assert p.evaluate('''()=>{
         begin();clock=1;let p=racers[0];p.x=1150;p.v=452;p.y=height(p.x)
@@ -79,6 +85,39 @@ with sync_playwright() as pw:
         for(let i=0;i<60;i++)step(1/120,[0,0,0])
         return p.y===lift.y && Math.abs(lift.y-lift.base)>1
     }""")
+    assert p.evaluate("""()=>{
+        map=0;begin();clock=1;let [p,q]=racers
+        p.x=220;p.y=156;p.air=true;p.vy=-200;p.a=Math.PI;q.x=268
+        step(1/120,[0,0,0])
+        return q.stun>0&&!p.stun&&p.vy<0&&p.a===0
+    }""")
+    assert p.evaluate("""()=>{
+        begin();clock=1;let p=racers[0],target=things.find(o=>o.type==="hazard")
+        p.x=target.x;p.y=height(p.x)-36;p.air=true;p.vy=300
+        step(1/120,[0,0,0])
+        return target.used[p.i]&&!p.stun&&p.vy<0
+    }""")
+    assert p.evaluate("""()=>{
+        begin();clock=1;let p=racers[0];p.x=190;p.y=80;p.air=true
+        for(let id of [1,3]){
+            p.item=id;use(p);let s=shots.pop()
+            if(s.y!==53)return false
+            moveShot(s,1/120)
+            if(Math.abs(s.y-53)>1)return false
+            for(let i=0;i<35;i++)moveShot(s,1/120)
+            if(s.y<=53||s.y>=140)return false
+            for(let i=0;i<60;i++)moveShot(s,1/120)
+            if(Math.abs(s.y-height(s.x)+(id===1?27:19))>1)return false
+        }
+        return true
+    }""")
+    assert p.evaluate("""()=>{
+        begin();clock=1;let [p,q]=racers
+        p.x=100;p.y=80;p.air=true;p.item=1
+        q.x=227;q.y=80;q.air=true
+        for(let i=0;i<12;i++)step(1/120,[32,0,0])
+        return q.stun>0&&!p.stun&&!shots.length
+    }""")
     # Measure the music bus separately from the engines and effects.
     p.mouse.click(5,5)
     p.wait_for_function("ready()", timeout=3000)
@@ -88,4 +127,4 @@ with sync_playwright() as pw:
         p.wait_for_function("""()=>{let data=new Float32Array(meter.fftSize)
             meter.getFloatTimeDomainData(data);return data.some(x=>Math.abs(x)>.003)}""",timeout=3000)
     assert not errors, errors
-    print("Relay, races, stunts, recovery, pad mapping, speed, loop, lift and five scores passed.")
+    print("Relay, races, stunts, recovery, pad mapping, speed, loop, lift title music, aerial combat, projectiles and five scores passed.")

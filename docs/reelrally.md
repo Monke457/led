@@ -1,4 +1,4 @@
-# Reel Rally! • Breadlab
+# Sloppy Jalopy! • Breadlab
 
 A one-screen, three-player LAN racer. One person can practise by leaving the other two parked. There are no bots. The three horizontal cameras follow the same race.
 
@@ -11,7 +11,7 @@ Use a trusted home network because Basic Auth over HTTP is unencrypted.
     go run ./cmd/reelrally -addr 0.0.0.0:8091
 
 This invokes Breadlab with only the racer enabled. Omit -addr for laptop-only loopback.
-The combined launcher also includes Reel Rally on 8091 by default. To disable it use
+The combined launcher also includes Sloppy Jalopy on 8091 by default. To disable it use
 `go run ./cmd/breadlab -rally-addr=""`. Use only one launcher at a time.
 
 1. Try http://localhost:8091/ on your laptop. Press Enter, hold W and use Q to jump. F11 goes fullscreen on desktop.
@@ -32,20 +32,20 @@ The combined launcher also includes Reel Rally on 8091 by default. To disable it
 
 On a Swiss keyboard P2 uses the physical US slash position beside right Shift. Keyboard rollover may limit simultaneous presses. Pad labels assume standard browser mapping. Triggers behave digitally.
 
-Tilt picks a vehicle, jump and item cycle courses. Start (+ or Enter) races, pauses, resumes or advances to the next course. Back (− or Esc) pauses and returns to the garage on a second press. R restarts from pause or results. T opens diagnostics in the garage. M toggles all sound. Use Enable sound on the display device if the browser blocks audio from gamepad input. Each course has an original Web Audio score. The relay stays silent. Starting positions rotate after a race. Finish within 25 seconds of the winner and within 150 seconds overall.
+Tilt picks a vehicle, jump and item cycle courses. Start (+ or Enter) races, pauses, resumes or advances to the next course. Back (− or Esc) pauses and returns to the garage on a second press. R restarts from pause or results. T opens diagnostics in the garage. M toggles all sound. Use Enable sound on the display device if the browser blocks audio from gamepad input. The title screen and each course have their own Web Audio scores. The relay stays silent. Starting positions rotate after a race. Finish within 25 seconds of the winner and within 150 seconds overall.
 
 ## Tricks
 
-Jump near the lip of a ramp to reach a gold express route. Watch for long gaps with JUMP signs. Hold tilt for a full rotation and release near upright to get a landing boost. A bad landing costs speed. Drop onto a rival to bounce off and stun them. Each driver can collect the same box once. Fire before the next box.
+Jump near the lip of a ramp to reach a gold express route. Watch for long gaps with JUMP signs. Hold tilt for a full rotation and release near upright to get a landing boost. A bad landing costs speed. Jump into an unprotected rival or land on them to stun them and bounce away. Jumping into a course hazard clears it for your kart. Each driver can collect the same box once. Fire before the next box.
 
 Blue platforms are stepping stones, red platforms move vertically and gold platforms boost you along the upper route. Stay grounded at the entrance to take a carnival loop. Once on the rail, control speed with the throttle and brake. Jump and item use resume on exit.
 
 The badge trailing your kart shows the held item. The HUD lists its action.
 
 * **Boost** gives a short sprint. Keep accelerating to ease back to cruising speed.
-* **Fire pie** shoots down the track.
+* **Fire pie** arcs from the kart and skims along the surface after landing.
 * **Shield + boost** grants speed and invulnerability.
-* **Drop TNT** leaves a trap behind you.
+* **Drop TNT** drops a trap behind you that falls onto the road or a platform.
 * **High jump** gives six seconds of higher jumps.
 * **Launch rivals** throws nearby opponents into the air.
 * **Pull ahead** pulls you towards the next rival or gives a short boost in first place.

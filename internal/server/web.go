@@ -167,7 +167,7 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	if race := cfg.Rally; race != nil {
 		if race.Addr == "" {
-			return errors.New("invalid Reel Rally configuration")
+			return errors.New("invalid Sloppy Jalopy configuration")
 		}
 		listeners = append(listeners, listenerConfig{race.Addr, app.rallyMux()})
 	}

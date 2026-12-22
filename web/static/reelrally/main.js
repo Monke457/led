@@ -215,9 +215,9 @@ function title() {
   }
   at(640, 139, 1, -0.032, () => {
     c.transform(1, 0, -0.105, 1, 0, 0);
-    txt("REEL RALLY!", 0, 11, 140, ink, ink, 13);
-    txt("REEL RALLY!", 0, 0, 140, red, ink, 13);
-    txt("REEL RALLY!", 0, 0, 140, red, paper, 5);
+    txt("SLOPPY JALOPY!", 0, 9, 107, ink, ink, 13);
+    txt("SLOPPY JALOPY!", 0, 0, 107, red, ink, 13);
+    txt("SLOPPY JALOPY!", 0, 0, 107, red, paper, 5);
   });
 }
 function menu(t) {
