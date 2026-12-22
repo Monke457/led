@@ -1,4 +1,4 @@
-// Breadlab is the development entry point: start both applications by default.
+// Breadlab is the development entry point: start all applications by default.
 package main
 
 import (
@@ -18,6 +18,7 @@ func main() {
 	flag.StringVar(&cfg.LEDAddr, "led-addr", breadlab.DefaultLEDAddr, "Breadwall listen address (empty disables)")
 	flag.StringVar(&cfg.CritterAddr, "critter-addr", breadlab.DefaultCritterAddr, "Critter Chaos listen address (empty disables)")
 	flag.StringVar(&cfg.CritterDB, "critter-db", server.DefaultCritterDB(), "Critter Chaos SQLite save path")
+	flag.StringVar(&cfg.RallyAddr, "rally-addr", breadlab.DefaultRallyAddr, "Reel Rally listen address (empty disables)")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

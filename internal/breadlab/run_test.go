@@ -28,22 +28,25 @@ func TestNoApplications(t *testing.T) {
 	}
 }
 func TestLifecycle(t *testing.T) {
-	for _, mode := range []string{"combined", "led", "critter"} {
+	for _, mode := range []string{"combined", "led", "critter", "rally"} {
 		t.Run(mode, func(t *testing.T) {
 			db := filepath.Join(t.TempDir(), "save.db")
 			cfg := Config{CritterDB: db}
-			if mode != "critter" {
+			if mode == "combined" || mode == "led" {
 				cfg.LEDAddr = freeAddr(t)
 			}
-			if mode != "led" {
+			if mode == "combined" || mode == "critter" {
 				cfg.CritterAddr = freeAddr(t)
+			}
+			if mode == "combined" || mode == "rally" {
+				cfg.RallyAddr = freeAddr(t)
 			}
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			done := make(chan error, 1)
 			go func() { done <- Run(ctx, cfg) }()
 			client := http.Client{Timeout: 200 * time.Millisecond}
-			for _, addr := range []string{cfg.LEDAddr, cfg.CritterAddr} {
+			for _, addr := range []string{cfg.LEDAddr, cfg.CritterAddr, cfg.RallyAddr} {
 				if addr == "" {
 					continue
 				}
@@ -68,9 +71,9 @@ func TestLifecycle(t *testing.T) {
 					time.Sleep(20 * time.Millisecond)
 				}
 			}
-			if _, err := os.Stat(db); mode == "led" && !os.IsNotExist(err) {
-				t.Fatalf("LED-only opened SQLite: %v", err)
-			} else if mode != "led" && err != nil {
+			if _, err := os.Stat(db); cfg.CritterAddr == "" && !os.IsNotExist(err) {
+				t.Fatalf("%s opened SQLite: %v", mode, err)
+			} else if cfg.CritterAddr != "" && err != nil {
 				t.Fatalf("save missing: %v", err)
 			}
 			cancel()
@@ -82,7 +85,7 @@ func TestLifecycle(t *testing.T) {
 			case <-time.After(6 * time.Second):
 				t.Fatal("shutdown timed out")
 			}
-			for _, addr := range []string{cfg.LEDAddr, cfg.CritterAddr} {
+			for _, addr := range []string{cfg.LEDAddr, cfg.CritterAddr, cfg.RallyAddr} {
 				if addr == "" {
 					continue
 				}

@@ -15,44 +15,45 @@ and eventually experimenting with other generative effects and sensors.
 
 ## Breadlab development entry point
 
-Breadlab coordinates the sibling Breadwall and Critter Chaos applications.
-Both share the existing Go module, web server package, authentication and assets.
+Breadlab coordinates the sibling Breadwall, Critter Chaos and Reel Rally applications.
+All three share the existing Go module, web server package, authentication and assets.
 
-Critter Chaos remains independent of the physical LED matrix.
+Critter Chaos and Reel Rally remain independent of the physical LED matrix.
 
-On the `critter-chaos` branch, run this from the repository root:
+Run this from the repository root:
 
 ```sh
 go run ./cmd/breadlab
 ```
 
 The default virtual display works on a laptop without LED hardware. One process
-serves Breadwall at **http://localhost:8080** and Critter Chaos at
-**http://localhost:8090**. Both listeners use the existing
+serves Breadwall at **http://localhost:8080**, Critter Chaos at
+**http://localhost:8090** and [Reel Rally](docs/reelrally.md) at **http://localhost:8091**. All listeners use the existing
 `BREADWALL_USERNAME`, `BREADWALL_PASSWORD` and
-`BREADWALL_PLAYER_PASSWORD` environment variables. The game allows both the
+`BREADWALL_PLAYER_PASSWORD` environment variables. Critter Chaos allows both the
 admin role and the `player` role, as with the existing games page; it has
 one shared single-player save. Your browser may prompt for the same credentials
 again on the different port. If your laptop shell does not already have the
 Breadwall credentials set, set them in the shell before starting the program.
 Keep the service on a trusted LAN; Basic Auth over plain HTTP is not encrypted.
-Use the existing HTTPS setup if exposing either listener outside that network.
+Use the existing HTTPS setup if exposing any listener outside that network.
 
 Individual launchers use the **same** infrastructure, but start only their own application:
 
 ```sh
 go run ./cmd/led                        # Breadwall only
 go run ./cmd/critter -addr 0.0.0.0:8090  # Critter Chaos only
+go run ./cmd/reelrally -addr 0.0.0.0:8091  # Reel Rally only, available to the TV
 ```
 
 Do not run the same application twice against the same port/save. Breadlab
-accepts `-led-addr`, `-critter-addr` and `-critter-db`; set either address to
+accepts `-led-addr`, `-critter-addr`, `-rally-addr` and `-critter-db`. Set any address to
 an empty string to disable that application. The standalone commands accept
 `-addr` and Critter Chaos also accepts `-db`.
 
 For the Pi deployment, `cmd/led` remains LED-only. Its existing `-tags rpi`
 build uses the physical display; without the tag, Breadlab and Breadwall use
-a virtual display. `cmd/critter` and a Breadlab run with LED disabled never
+a virtual display. `cmd/critter`, `cmd/reelrally` and a Breadlab run with LED disabled never
 open the display.
 
 SQLite uses the existing Go version and the CGO sqlite3 driver; ensure a C

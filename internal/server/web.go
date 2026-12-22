@@ -17,7 +17,7 @@ import (
 	"github.com/Monke457/led/web"
 )
 
-// webApp is the common web infrastructure. Both listeners use the exact same
+// webApp is the common web infrastructure. All listeners use the exact same
 // parsed embedded templates, local assets, health route and origin middleware.
 type webApp struct{ templates *template.Template }
 
@@ -126,16 +126,20 @@ type CritterConfig struct {
 	DBPath string
 }
 
-// Config selects the independent listeners. Neither service is mandatory.
+// RallyConfig attaches the local multiplayer racer.
+type RallyConfig struct{ Addr string }
+
+// Config selects the independent listeners. No service is mandatory.
 type Config struct {
 	Breadwall *BreadwallConfig
 	Critter   *CritterConfig
+	Rally     *RallyConfig
 }
 
 // Run hosts the selected applications using a single shared webApp. It does
 // not initialize LED hardware or choose which applications are enabled.
 func Run(ctx context.Context, cfg Config) error {
-	if cfg.Breadwall == nil && cfg.Critter == nil {
+	if cfg.Breadwall == nil && cfg.Critter == nil && cfg.Rally == nil {
 		return errors.New("no web services configured")
 	}
 	app, err := newWebApp()
@@ -160,6 +164,12 @@ func Run(ctx context.Context, cfg Config) error {
 		defer store.Close()
 		log.Printf("Critter Chaos SQLite save: %s", game.DBPath)
 		listeners = append(listeners, listenerConfig{game.Addr, app.critterMux(store)})
+	}
+	if race := cfg.Rally; race != nil {
+		if race.Addr == "" {
+			return errors.New("invalid Reel Rally configuration")
+		}
+		listeners = append(listeners, listenerConfig{race.Addr, app.rallyMux()})
 	}
 	return serve(ctx, listeners...)
 }

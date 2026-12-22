@@ -14,6 +14,7 @@ import (
 const (
 	DefaultLEDAddr     = "0.0.0.0:8080"
 	DefaultCritterAddr = "0.0.0.0:8090"
+	DefaultRallyAddr   = "0.0.0.0:8091"
 )
 
 // Empty addresses disable that application entirely.
@@ -21,10 +22,11 @@ type Config struct {
 	LEDAddr     string
 	CritterAddr string
 	CritterDB   string
+	RallyAddr   string
 }
 
 func Run(ctx context.Context, cfg Config) error {
-	if cfg.LEDAddr == "" && cfg.CritterAddr == "" {
+	if cfg.LEDAddr == "" && cfg.CritterAddr == "" && cfg.RallyAddr == "" {
 		return errors.New("enable at least one application")
 	}
 	runCtx, cancel := context.WithCancel(ctx)
@@ -48,6 +50,9 @@ func Run(ctx context.Context, cfg Config) error {
 			db = server.DefaultCritterDB()
 		}
 		services.Critter = &server.CritterConfig{Addr: cfg.CritterAddr, DBPath: db}
+	}
+	if cfg.RallyAddr != "" {
+		services.Rally = &server.RallyConfig{Addr: cfg.RallyAddr}
 	}
 	return server.Run(runCtx, services)
 }

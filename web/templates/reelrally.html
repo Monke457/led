@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Reel Rally! • Breadlab</title>
+    <style>
+      @font-face {
+        font-family: Lilita;
+        src: url(/static/reelrally/title.ttf);
+      }
+      * {
+        margin: 0;
+      }
+      body {
+        background: #211b22;
+        color: wheat;
+        display: grid;
+        place-items: center;
+        height: 100vh;
+        overflow: hidden;
+        font: 20px Lilita;
+      }
+      canvas {
+        width: min(100vw, 177.7778vh);
+        height: auto;
+        max-height: 100vh;
+        max-width: 100vw;
+        touch-action: none;
+      }
+      #err {
+        position: absolute;
+        top: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas width="1280" height="720"></canvas>
+    <div id="err"></div>
+    <script>
+      onerror = function (e, f, l) {
+        document.getElementById("err").textContent = e + " at " + l;
+      };
+    </script>
+    <script src="/static/reelrally/art.js"></script>
+    <script src="/static/reelrally/race.js"></script>
+    <script src="/static/reelrally/main.js"></script>
+  </body>
+</html>
