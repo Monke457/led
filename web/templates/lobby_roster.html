@@ -1,0 +1,50 @@
+{{define "lobby-roster"}}
+
+<p>{{.Count}} / 3 players</p>
+
+{{if .Started}}
+
+    <p class="player-ready">Match started!</p>
+
+{{else if lt .Count 2}}
+
+    <p>Waiting for more players...</p>
+
+{{else}}
+
+    <p>Waiting for all players to be ready...</p>
+
+{{end}}
+
+{{range .Slots}}
+
+    <div class="lobby-slot">
+
+        <span class="slot-number">{{.Number}}</span>
+
+        <div class="slot-details">
+            {{if .Name}}
+
+                <strong>
+                    {{.Name}}
+                    {{if .You}} (you) {{end}}
+                </strong>
+
+                {{if .Ready}}
+                    <span class="player-ready">Ready</span>
+                {{else}}
+                    <span>Not ready</span>
+                {{end}}
+
+            {{else}}
+
+                <span>Waiting for player...</span>
+
+            {{end}}
+        </div>
+
+    </div>
+
+{{end}}
+
+{{end}}

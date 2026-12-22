@@ -27,6 +27,9 @@ func (app *webApp) breadwallMux(c *controller.Controller, snapshot func() [displ
 	templates := app.templates
 	mux := app.newMux()
 
+	lobby := &Lobby{}
+	registerLobbyRoutes(mux, templates, lobby)
+
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		switch getRole(r) {
 		case RoleAdmin:

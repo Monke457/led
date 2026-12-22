@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Breadtris Lobby</title>
+
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/htmx.min.js" defer></script>
+</head>
+
+<body class="lobby-page">
+
+    <h1>Breadtris Lobby</h1>
+
+	<div id="lobby-roster" hx-get="/games/breadtris/roster?started={{.Started}}" hx-trigger="every 2s" hx-swap="innerHTML">
+		{{template "lobby-roster" .}}
+	</div>
+
+	{{if .Joined}}
+
+		<form method="post" action="/games/breadtris">
+
+			{{if not .Started}}
+				{{if .Ready}}
+					<button name="action" value="unready">Not ready</button>
+				{{else}}
+					<button name="action" value="ready">Ready!</button>
+				{{end}}
+			{{end}}
+
+			<button name="action" value="leave">Leave lobby</button>
+		</form>
+
+	{{else}}
+
+		{{if not .Started}}
+
+			<form method="post" action="/games/breadtris">
+				<input type="text" name="name" placeholder="Your player name" maxlength="24" autocomplete="off" required>
+
+				<button name="action" value="join">Join lobby</button>
+			</form>
+
+		{{end}}
+
+		<a href="/games">Back to games</a>
+
+	{{end}}
+
+</body>
+</html>

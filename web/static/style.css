@@ -100,3 +100,77 @@ a {
     font: inherit;
     text-decoration: none;
 }
+
+.lobby-page {
+    background: darkslategrey;
+    color: beige;
+    font-family: system-ui;
+
+    max-width: 400px;
+    margin: 0 auto;
+    padding: 16px;
+    text-align: center;
+}
+
+.lobby-slot {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+
+    padding: 16px;
+    margin-bottom: 12px;
+
+    background: #203030;
+    border: 1px solid #607878;
+    border-radius: 12px;
+
+    text-align: left;
+}
+
+.slot-number {
+    display: grid;
+    place-items: center;
+
+    width: 36px;
+    height: 36px;
+
+    background: darkslategrey;
+    border-radius: 8px;
+
+    font-weight: bold;
+}
+
+.slot-details {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.slot-details span {
+    font-size: 0.85rem;
+}
+
+.player-ready {
+    color: lightgreen;
+}
+
+.lobby-page form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 24px 0;
+}
+
+.lobby-page button,
+.lobby-page input {
+    padding: 14px;
+    background: #203030;
+    color: beige;
+    border: 1px solid beige;
+    border-radius: 8px;
+    font: inherit;
+}
+
+.lobby-page button {
+    cursor: pointer;
+}
