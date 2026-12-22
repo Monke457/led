@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log"
 	"os"
 	"os/signal"
@@ -14,6 +15,11 @@ import (
 )
 
 func main() {
+	addr := flag.String("addr", "0.0.0.0:8080", "Breadwall listen address")
+	critterAddr := flag.String("critter-addr", "0.0.0.0:8090", "Critter Chaos listen address (empty disables)")
+	db := flag.String("critter-db", server.DefaultCritterDB(), "Critter Chaos SQLite save path")
+	flag.Parse()
+
 	v := &display.VirtualDisplay{}
 
 	d, cleanup, err := createDisplay(v)
@@ -24,8 +30,8 @@ func main() {
 	c := controller.New(d)
 
 	ctx, stop := signal.NotifyContext(
-		context.Background(), 
-		os.Interrupt, 
+		context.Background(),
+		os.Interrupt,
 		syscall.SIGTERM,
 	)
 	defer stop()
@@ -38,18 +44,18 @@ func main() {
 		c.Run(ctx)
 	}()
 
-    log.Println("Starting Breadwall on port 8080")
+	log.Printf("Starting Breadwall on %s", *addr)
 
 	serverErr := make(chan error, 1)
 
 	go func() {
-		//serverErr <- server.Run("127.0.0.1:8080", c, v.Snapshot)
-		serverErr <- server.Run("0.0.0.0:8080", c, v.Snapshot)
+		serverErr <- server.Run(ctx, *addr, *critterAddr, *db, c, v.Snapshot)
 	}()
 
 	select {
 	case <-ctx.Done():
 		log.Println("Shutdown requested")
+		err = <-serverErr
 
 	case err = <-serverErr:
 		log.Printf("Server stopped: %v", err)

@@ -3,7 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
-	"html/template"
+
 	"log"
 	"net/http"
 	"os"
@@ -12,7 +12,6 @@ import (
 	"github.com/Monke457/led/internal/controller"
 	"github.com/Monke457/led/internal/display"
 	"github.com/Monke457/led/internal/updater"
-	"github.com/Monke457/led/web"
 )
 
 func GetDeployedVersion() (string, error) {
@@ -24,14 +23,9 @@ func GetDeployedVersion() (string, error) {
 	return fileVersion, nil
 }
 
-func Run(addr string, c *controller.Controller, snapshot func() [display.Width * display.Height]display.Pixel) error {
-	templates, err := template.ParseFS(web.Assets, "templates/*.html")
-
-	if err != nil {
-		return err
-	}
-
-	mux := http.NewServeMux()
+func (app *webApp) breadwallMux(c *controller.Controller, snapshot func() [display.Width * display.Height]display.Pixel) http.Handler {
+	templates := app.templates
+	mux := app.newMux()
 
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		switch getRole(r) {
@@ -59,7 +53,6 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 		}
 	})
 
-
 	mux.HandleFunc("GET /games", func(w http.ResponseWriter, r *http.Request) {
 		if !requireAuth(w, r) {
 			return
@@ -85,15 +78,6 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
-	})
-
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/plain")
-		w.WriteHeader(http.StatusOK)
-
-		if _, err := w.Write([]byte("OK")); err != nil {
-			log.Printf("Failed to write health response: %v", err)
 		}
 	})
 
@@ -175,9 +159,5 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 
 	mux.HandleFunc("POST /mode/", modeHandler(templates, c))
 
-	mux.Handle("/static/", http.FileServer(http.FS(web.Assets)))
-
-	protectedMux := http.NewCrossOriginProtection().Handler(mux)
-
-	return http.ListenAndServe(addr, protectedMux)
+	return app.protect(mux)
 }

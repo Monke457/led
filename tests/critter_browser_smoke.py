@@ -3,11 +3,12 @@ Set CRITTER_URL and CHROMIUM_BIN if needed. Requires Python Playwright."""
 import math, os, sys
 from playwright.sync_api import sync_playwright
 BASE=os.getenv("CRITTER_URL","http://127.0.0.1:8090")
+CREDS={"username":os.getenv("CRITTER_TEST_USERNAME","player"),"password":os.environ["CRITTER_TEST_PASSWORD"]}
 with sync_playwright() as p:
     args={"args":["--no-sandbox","--disable-gpu"]}
     if os.getenv("CHROMIUM_BIN"): args["executable_path"]=os.environ["CHROMIUM_BIN"]
     browser=p.chromium.launch(**args)
-    page=browser.new_page(viewport={"width":1280,"height":900})
+    page=browser.new_page(viewport={"width":1280,"height":900},http_credentials=CREDS)
     errors=[]
     page.on("pageerror",lambda e:errors.append(str(e)))
     # Predictable fruit, wire shuffle, and memory sequence; server hatches still random.
@@ -82,7 +83,7 @@ with sync_playwright() as p:
     st=page.request.get(BASE+"/api/state").json()["state"]
     assert st["Runs"]==5 and st["Hatches"]==1 and st["Best"]["Wire"]>=12
     assert not errors,errors
-    phone=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+    phone=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1,http_credentials=CREDS)
     phone.goto(BASE);phone.locator("[data-game]").first.wait_for()
     assert phone.evaluate("document.documentElement.scrollWidth===innerWidth")
     assert phone.request.get(BASE+"/api/state").json()["state"]["Runs"]==5

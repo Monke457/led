@@ -2,3 +2,7 @@
 /led-local
 /led-test
 /bin/
+
+/critter
+/critter.db*
+/critter-chaos/*.db*

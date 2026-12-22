@@ -5,78 +5,61 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/Monke457/led/critter-chaos/internal/game"
-	"github.com/Monke457/led/critter-chaos/web"
-	"html/template"
 	"net/http"
-	"net/url"
 	"sync"
 	"time"
+
+	"github.com/Monke457/led/internal/critter"
 )
 
-type run struct {
+type critterRun struct {
 	Game  string
 	Stage int
 	At    time.Time
 }
-type server struct {
-	store *game.Store
-	t     *template.Template
+type critterHandler struct {
+	store *critter.Store
 	mu    sync.Mutex
-	runs  map[string]run
+	runs  map[string]critterRun
 }
 
-func New(s *game.Store) (http.Handler, error) {
-	t, e := template.ParseFS(web.Assets, "templates/*.html")
-	if e != nil {
-		return nil, e
-	}
-	a := &server{s, t, sync.Mutex{}, map[string]run{}}
-	m := http.NewServeMux()
-	m.Handle("GET /static/", http.FileServer(http.FS(web.Assets)))
-	m.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+// critterMux registers the game on its own listener, using the shared web
+// infrastructure and the same authentication as the Breadwall games.
+func (app *webApp) critterMux(s *critter.Store) http.Handler {
+	t := app.templates
+	a := &critterHandler{store: s, runs: map[string]critterRun{}}
+	m := app.newMux()
+	m.HandleFunc("GET /{$}", authenticated(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		if err := t.ExecuteTemplate(w, "index.html", nil); err != nil {
+		if err := t.ExecuteTemplate(w, "critter.html", nil); err != nil {
 			http.Error(w, "template error", 500)
 		}
-	})
-	m.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("OK")) })
-	m.HandleFunc("GET /wallet", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	m.HandleFunc("GET /wallet", authenticated(func(w http.ResponseWriter, r *http.Request) {
 		st, e := s.Get()
 		if e != nil {
 			http.Error(w, "Save unavailable", 500)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		t.ExecuteTemplate(w, "wallet", st)
-	})
-	m.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
+		t.ExecuteTemplate(w, "critter_wallet", st)
+	}))
+	m.HandleFunc("GET /api/state", authenticated(func(w http.ResponseWriter, r *http.Request) {
 		st, e := s.Get()
 		if e != nil {
 			fail(w, e, 500)
 			return
 		}
-		send(w, map[string]any{"state": st, "creatures": game.Creatures})
-	})
-	m.HandleFunc("POST /api/action", a.action)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("X-Frame-Options", "DENY")
-		if r.Method == "POST" {
-			if r.Header.Get("Content-Type") != "application/json" {
-				fail(w, errors.New("JSON required"), 415)
-				return
-			}
-			if o := r.Header.Get("Origin"); o != "" {
-				u, e := url.Parse(o)
-				if e != nil || u.Host != r.Host {
-					fail(w, errors.New("Cross-origin request denied"), 403)
-					return
-				}
-			}
+		send(w, map[string]any{"state": st, "creatures": critter.Creatures})
+	}))
+	m.HandleFunc("POST /api/action", authenticated(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Content-Type") != "application/json" {
+			fail(w, errors.New("JSON required"), 415)
+			return
 		}
-		m.ServeHTTP(w, r)
-	}), nil
+		a.action(w, r)
+	}))
+	return app.protect(m)
 }
 func send(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
@@ -89,19 +72,19 @@ func fail(w http.ResponseWriter, e error, status int) {
 	json.NewEncoder(w).Encode(map[string]string{"error": e.Error()})
 }
 
-type action struct {
+type critterAction struct {
 	Action, ID, Game, Token string
 	Score                   int
 	Expedition              bool
 }
 
-func (a *server) action(w http.ResponseWriter, r *http.Request) {
-	var q action
+func (a *critterHandler) action(w http.ResponseWriter, r *http.Request) {
+	var q critterAction
 	if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q); e != nil {
 		fail(w, e, 400)
 		return
 	}
-	var v game.Result
+	var v critter.Result
 	var e error
 	switch q.Action {
 	case "garden":
@@ -118,7 +101,7 @@ func (a *server) action(w http.ResponseWriter, r *http.Request) {
 		v, e = a.store.Relic(q.ID)
 	case "begin":
 		ok := false
-		for _, g := range game.Games {
+		for _, g := range critter.Games {
 			if g == q.Game {
 				ok = true
 			}
@@ -157,7 +140,7 @@ func (a *server) action(w http.ResponseWriter, r *http.Request) {
 		if q.Expedition {
 			stage = st.Expedition
 		}
-		a.runs[token] = run{q.Game, stage, time.Now()}
+		a.runs[token] = critterRun{q.Game, stage, time.Now()}
 		a.mu.Unlock()
 		send(w, map[string]string{"token": token})
 		return

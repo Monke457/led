@@ -1,14 +1,15 @@
-package game
+package critter
 
 import (
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
-	_ "github.com/mattn/go-sqlite3"
 	"math/rand"
 	"sync"
 	"time"
+
+	_ "github.com/mattn/go-sqlite3"
 )
 
 type Creature struct {

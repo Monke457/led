@@ -5,6 +5,7 @@ go 1.27.1
 require (
 	charm.land/bubbletea/v2 v2.0.9
 	github.com/coder/websocket v1.8.15
+	github.com/mattn/go-sqlite3 v1.14.32
 	github.com/rpi-ws281x/rpi-ws281x-go v1.0.10
 )
 
