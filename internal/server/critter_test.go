@@ -56,7 +56,7 @@ func TestSharedWebAndAuth(t *testing.T) {
 		}
 	}
 	for _, creds := range [][2]string{{"test-admin", "test-admin-password"}, {"player", "test-player-password"}} {
-		for _, path := range []string{"/", "/wallet", "/api/state", "/static/critter/art.js", "/static/critter/games.js", "/static/critter/style.css"} {
+		for _, path := range []string{"/", "/arcade", "/hatchery", "/critterdex", "/expeditions", "/static/critter/favicon.svg", "/wallet", "/api/state", "/static/critter/art.js", "/static/critter/games.js", "/static/critter/style.css"} {
 			if w := get(game, path, creds[0], creds[1]); w.Code != 200 {
 				t.Fatalf("game %s: %d", path, w.Code)
 			}

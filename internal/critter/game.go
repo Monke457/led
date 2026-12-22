@@ -60,6 +60,9 @@ type State struct {
 	MissionClears                           map[string]int
 	TrailMessage                            string
 	MissionMessage                          string
+	TrailBest, TrailRun                     int
+	TrailRelicPending                       bool
+	RestUntil                               map[string]int64
 }
 type Result struct {
 	State      State
@@ -77,7 +80,7 @@ type Store struct {
 }
 
 func Fresh() State {
-	return State{Bits: 160, GardenAt: time.Now().Unix(), Owned: map[string]Owned{"miso": {1, 1}}, Equipped: "miso", Best: map[string]int{}, Relics: []string{}, Levels: map[string]int{}, MissionClears: map[string]int{}}
+	return State{Bits: 160, GardenAt: time.Now().Unix(), Owned: map[string]Owned{"miso": {1, 1}}, Equipped: "miso", Best: map[string]int{}, Relics: []string{}, Levels: map[string]int{}, MissionClears: map[string]int{}, RestUntil: map[string]int64{}}
 }
 func Open(path string) (*Store, error) {
 	db, e := sql.Open("sqlite3", path)
@@ -119,6 +122,9 @@ func (s *Store) read() (State, error) {
 		}
 		if st.MissionClears == nil {
 			st.MissionClears = map[string]int{}
+		}
+		if st.RestUntil == nil {
+			st.RestUntil = map[string]int64{}
 		}
 		if st.Relics == nil {
 			st.Relics = []string{}
@@ -259,7 +265,7 @@ func (s *Store) reward(name string, score int, stage int, challenge *Challenge) 
 		if !valid || score < 0 || score > 10000 {
 			return errors.New("Invalid score")
 		}
-		if expedition && (st.Expedition != stage || stage < 1 || stage > 3 || len(st.Relics) != st.Expedition-1) {
+		if expedition && (st.Expedition != stage || stage < 1 || stage > TrailLength || st.TrailRelicPending || (challenge != nil && challenge.TrailRun != st.TrailRun)) {
 			return errors.New("Expedition not ready")
 		}
 		bits := 3 + score
@@ -294,32 +300,53 @@ func (s *Store) reward(name string, score int, stage int, challenge *Challenge) 
 			}
 		}
 		if expedition {
-			if score < 8 {
-				st.Expedition = 0
-				st.Relics = []string{}
-				r.Message = fmt.Sprintf("Trail ended · score %d / 8. +%d Starbits kept.", score, bits)
-			} else if st.Expedition == 3 {
-				st.Bits += 100
-				st.Dust += 10
-				st.Prestige++
-				st.Expedition = 0
-				st.Relics = []string{}
-				r.Message = "Expedition cleared! +100 Starbits, +10 Stardust, permanent +5% rewards."
-			} else {
-				st.Expedition++
-				r.Message = fmt.Sprintf("Trail stage %d cleared! +%d Starbits. Choose a relic.", stage, bits)
+			// Each stage must meet its full challenge goal; failed runs end the trail.
+			target := 8
+			if challenge != nil {
+				target = challenge.Goal
 			}
-		}
-		if expedition {
+			if score < target {
+				st.Expedition = 0
+				st.Relics = []string{}
+				st.TrailRelicPending = false
+				r.Message = fmt.Sprintf("Trail ended at stage %d · score %d / %d. Loot kept; best %d, retry boost +%d.", stage, score, target, st.TrailBest, min(24, st.TrailBest/5))
+			} else {
+				first := stage > st.TrailBest
+				if first {
+					st.TrailBest = stage
+				}
+				bonus := 5 + stage/2
+				dust := 1 + stage/10
+				if stage%5 == 0 && first {
+					bonus += 30 + stage*2
+					dust += 5
+					st.Prestige++
+				}
+				if stage == TrailLength && first {
+					bonus += 1000
+					dust += 100
+				}
+				st.Bits += bonus
+				st.Dust += dust
+				r.ClearBonus += bonus
+				r.Message = fmt.Sprintf("Stage %d cleared! +%d bonus Starbits · +%d Stardust. Best: %d.", stage, bonus, dust, st.TrailBest)
+				if stage == TrailLength {
+					st.Expedition = 0
+					st.Relics = []string{}
+					st.TrailRelicPending = false
+					r.Message = "Trail conquered! " + r.Message
+				} else {
+					st.Expedition++
+					st.TrailRelicPending = stage%5 == 0
+				}
+			}
 			st.TrailMessage = r.Message
 		}
+
 		if r.Message == "" {
 			r.Message = fmt.Sprintf("+%d Starbits", bits)
 		}
 		r.Reward = bits + r.ClearBonus
-		if expedition && stage == 3 && score >= 8 {
-			r.Reward += 100
-		}
 		return nil
 	})
 }
@@ -329,21 +356,24 @@ func (s *Store) Start() (Result, error) {
 			return errors.New("Expedition already active")
 		}
 		st.Expedition = 1
+		st.TrailRun++
+		st.TrailRelicPending = false
 		st.Relics = []string{}
-		r.Message = "Arcade trail begun · score 8 or more in the next challenge."
+		r.Message = "Arcade trail begun · clear each full challenge to advance."
 		st.TrailMessage = r.Message
 		return nil
 	})
 }
 func (s *Store) Relic(name string) (Result, error) {
 	return s.change(func(st *State, r *Result) error {
-		if st.Expedition < 2 || len(st.Relics) != st.Expedition-2 {
+		if st.Expedition < 2 || !st.TrailRelicPending {
 			return errors.New("No relic choice available")
 		}
-		if name != "Lucky Charm" && name != "Soft Landing" && name != "Time Crystal" {
+		if name != "Lucky Charm" && name != "Soft Landing" && name != "Time Crystal" && name != "Power Pollen" {
 			return errors.New("Unknown relic")
 		}
 		st.Relics = append(st.Relics, name)
+		st.TrailRelicPending = false
 		r.Message = "Relic acquired"
 		st.TrailMessage = r.Message
 		return nil
@@ -388,6 +418,21 @@ func (s *Store) ClaimGarden() (Result, error) {
 		st.Bits += int(bits)
 		r.Reward = int(bits)
 		r.Message = fmt.Sprintf("Garden harvest: +%d Starbits", bits)
+		return nil
+	})
+}
+
+// EndTrail records a deliberate forfeit without charging or destroying anything.
+func (s *Store) EndTrail(c Challenge) (Result, error) {
+	return s.change(func(st *State, r *Result) error {
+		if c.TrailStage == 0 || st.Expedition != c.TrailStage || st.TrailRun != c.TrailRun {
+			return errors.New("Trail is no longer active")
+		}
+		st.Expedition = 0
+		st.Relics = []string{}
+		st.TrailRelicPending = false
+		r.Message = fmt.Sprintf("Trail abandoned. Best stage %d; all loot kept.", st.TrailBest)
+		st.TrailMessage = r.Message
 		return nil
 	})
 }

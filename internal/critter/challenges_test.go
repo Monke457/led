@@ -70,8 +70,8 @@ func TestTimedMission(t *testing.T) {
 	if _, e = s.Dispatch("meadow", []string{"miso", "miso"}); e == nil {
 		t.Fatal("duplicate team")
 	}
-	if _, e = s.Dispatch("cosmos", []string{"miso"}); e == nil {
-		t.Fatal("underpowered team")
+	if _, e = s.Dispatch("reef", []string{"miso"}); e == nil {
+		t.Fatal("locked destination")
 	}
 	r, e := s.Dispatch("meadow", []string{"miso"})
 	if e != nil || r.State.Mission.Bits != 30 {
@@ -97,7 +97,7 @@ func TestTimedMission(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	r, e = s.ClaimMission()
+	r, e = s.claimMission(0)
 	if e != nil || r.State.Bits != st.Bits+30 || r.State.Dust != st.Dust+2 || r.State.Prestige != 1 || r.State.Mission != nil || r.State.MissionClears["meadow"] != 1 || r.State.MissionMessage == "" {
 		t.Fatal(r, e)
 	}
@@ -127,5 +127,35 @@ func TestLegacySaveMigration(t *testing.T) {
 	r, e := s.RewardChallenge(c, c.Goal)
 	if e != nil || r.State.Bits <= 837 || r.State.Levels["Sky"] != 1 {
 		t.Fatal(r, e)
+	}
+}
+
+func TestRiskyMission(t *testing.T) {
+	s, e := Open(":memory:")
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	r, e := s.Dispatch("cosmos", []string{"miso"})
+	if e != nil || r.State.Mission.Chance != 10 {
+		t.Fatal(r, e)
+	}
+	before := r.State.Bits
+	_, e = s.change(func(st *State, r *Result) error { st.Mission.ReadyAt = time.Now().Unix() - 1; return nil })
+	if e != nil {
+		t.Fatal(e)
+	}
+	r, e = s.claimMission(99)
+	if e != nil || r.State.Bits != before || r.State.Mission != nil || r.State.RestUntil["miso"] <= time.Now().Unix() || r.State.MissionClears["cosmos"] != 0 {
+		t.Fatal(r, e)
+	}
+	if _, e = s.Dispatch("meadow", []string{"miso"}); e == nil {
+		t.Fatal("resting critter accepted")
+	}
+	if _, e = ChallengeFor(r.State, "Sky", 1, false); e != nil {
+		t.Fatal("rest must not prevent arcade")
+	}
+	if MissionChance(35, 35) != 95 || MissionChance(60, 35) != 99 {
+		t.Fatal("chance curve")
 	}
 }

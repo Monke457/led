@@ -28,12 +28,15 @@ func (app *webApp) critterMux(s *critter.Store) http.Handler {
 	t := app.templates
 	a := &critterHandler{store: s, runs: map[string]critterRun{}}
 	m := app.newMux()
-	m.HandleFunc("GET /{$}", authenticated(func(w http.ResponseWriter, r *http.Request) {
+	page := authenticated(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if err := t.ExecuteTemplate(w, "critter.html", nil); err != nil {
 			http.Error(w, "template error", 500)
 		}
-	}))
+	})
+	for _, path := range []string{"/{$}", "/arcade", "/hatchery", "/critterdex", "/expeditions"} {
+		m.HandleFunc("GET "+path, page)
+	}
 	m.HandleFunc("GET /wallet", authenticated(func(w http.ResponseWriter, r *http.Request) {
 		st, e := s.Get()
 		if e != nil {
@@ -49,7 +52,7 @@ func (app *webApp) critterMux(s *critter.Store) http.Handler {
 			fail(w, e, 500)
 			return
 		}
-		send(w, map[string]any{"state": st, "creatures": critter.Creatures, "routes": critter.MissionRoutes, "maxLevel": critter.MaxLevel})
+		send(w, map[string]any{"state": st, "creatures": critter.Creatures, "routes": critter.MissionRoutes, "maxLevel": critter.MaxLevel, "trailLength": critter.TrailLength, "trailGames": critter.TrailGames(st.Expedition)})
 	}))
 	m.HandleFunc("POST /api/action", authenticated(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Content-Type") != "application/json" {
@@ -137,10 +140,23 @@ func (a *critterHandler) action(w http.ResponseWriter, r *http.Request) {
 		return
 	case "abandon":
 		a.mu.Lock()
+		rr, ok := a.runs[q.Token]
 		delete(a.runs, q.Token)
 		a.mu.Unlock()
-		send(w, map[string]bool{"ok": true})
-		return
+		if ok && rr.Challenge.TrailStage > 0 {
+			v, e = a.store.EndTrail(rr.Challenge)
+		} else {
+			send(w, map[string]bool{"ok": true})
+			return
+		}
+	case "quitTrail":
+		st, err := a.store.Get()
+		if err != nil {
+			e = err
+			break
+		}
+		v, e = a.store.EndTrail(critter.Challenge{TrailStage: st.Expedition, TrailRun: st.TrailRun})
+
 	case "finish":
 		a.mu.Lock()
 		rr, ok := a.runs[q.Token]

@@ -4,7 +4,7 @@ const Art=(()=>{
  function rect(c,x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
  function poly(c,pts,col){c.fillStyle=col;c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill()}
  function star(c,x,y,col,s=1){rect(c,x-s,y-3*s,2*s,6*s,col);rect(c,x-3*s,y-s,6*s,2*s,col);rect(c,x-s,y-s,2*s,2*s,"#fffbed")}
- function sprite(canvas,cr,locked=false){const c=canvas.getContext("2d");c.imageSmoothingEnabled=false;c.clearRect(0,0,canvas.width,canvas.height);c.save();c.scale(canvas.width/48,canvas.height/48);paint(c,cr,locked);c.restore()}
+ function sprite(canvas,cr,locked=false){const c=canvas.getContext("2d");c.imageSmoothingEnabled=false;c.clearRect(0,0,canvas.width,canvas.height);c.save();c.scale(canvas.width/48,canvas.height/48);paint(c,locked?{...cr,Tier:0}:cr,locked);if(locked){c.globalCompositeOperation="source-in";c.fillStyle="#746687";c.fillRect(0,0,48,48)}c.restore()}
  function paint(c,cr,locked=false){
  const b=cr.Color||"#f8b75e",a=cr.Accent||"#fff2cc",t=cr.Tier||0,k=cr.Species||"cat";
  const r=(x,y,w,h,col)=>rect(c,x,y,w,h,col),p=(points,col)=>poly(c,points,col);

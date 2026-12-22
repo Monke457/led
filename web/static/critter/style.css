@@ -28,3 +28,16 @@
 .trail-box summary{cursor:pointer;padding:5px;color:#6a509a}.trail-box .exp-box{margin-top:12px}
 @media(max-width:620px){.mission-routes{grid-template-columns:1fr}.mission-team{grid-template-columns:repeat(3,minmax(0,1fr))}.team-pick{padding:5px}.team-pick canvas{width:50px;height:50px}.level-line .best{font-size:9px}.level-line select{font-size:11px;padding:5px}}
 #gameControls .full-action:active,.memory-grid button:active{transform:none}
+/* Locked art always stays hidden, including Cosmic cards. */
+.critter-card.locked .portrait canvas{filter:none;opacity:.42;animation:none}
+.critter-card.locked[data-tier="5"] .portrait{background:#e9d2fa}
+.level-line select{appearance:none;background:#f6edff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%237555ca' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 8px center/16px;border:2px solid #c3a9ea;border-radius:9px;color:#6343a4;font-weight:900;padding:7px 28px 7px 9px;cursor:pointer;box-shadow:0 2px #d8c8eb}
+.level-line select option{background:#fff6ff;color:#6343a4;font-weight:700}
+@supports (appearance:base-select){.level-line select,.level-line select::picker(select){appearance:base-select}.level-line select{background:#f6edff;padding-right:10px}.level-line select::picker(select){border:2px solid #c3a9ea;border-radius:10px;background:#fff8ff;box-shadow:0 4px #d8c8eb}.level-line select option{padding:8px 12px}.level-line select option:checked{background:#e7d8fb}.level-line select option:hover{background:#f1e6ff}}
+.team-pick{background:#f4eef8;border:2px dashed #c6b8d6;box-shadow:none;opacity:.82}
+.team-pick.picked{background:#e1f6d9;border:3px solid #65aa68;box-shadow:0 3px #a5d2a1;opacity:1}
+.team-status{font-size:10px;display:block;color:#85709d;font-weight:900;min-height:15px}
+.team-pick.picked .team-status{color:#367c41}
+.chance{font-weight:900;color:#3d8b54}.chance.risky{color:#b75a39}.route-locked{opacity:.65}
+#gameArea .start-overlay{position:absolute;inset:0;display:grid;place-items:center;background:#38295035;z-index:2}
+#gameArea .start-overlay button{min-width:125px;min-height:52px;font-size:19px;box-shadow:0 5px #6041b4}

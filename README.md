@@ -80,10 +80,16 @@ Play Cloud Hopper, Snack Stack, Mochi Merge, Tangle Trouble and Bleep Bloops.
 Earn Starbits, hatch eggs (80 Starbits; every tenth guarantees Rare or better),
 upgrade buddies using Stardust, collect passive garden income, and clear
 60 arcade levels (12 per game), with matching buddy gameplay assists. Send up to
-three critters on timed expeditions for guaranteed loot, or play a three-stage
-Arcade Trail with temporary relics. 18 original creatures and six rarity tiers are available.
-Existing SQLite saves retain currency and critters; new level and mission progress
-starts empty. The highest unlocked level is selected by default.
+three critters on nine timed expeditions (30 seconds to eight hours), with success
+odds based on team power. Failed teams rest before another expedition, but
+can still play arcade games. The 100-stage Arcade Trail grants stage loot,
+stackable temporary relics every five stages, permanent first-milestone rewards,
+and a retry assist based on the best stage. Losing or forfeiting ends the trail.
+18 original creatures and six rarity tiers are available.
+Existing SQLite saves retain currency, critters, unlocked arcade levels and mission
+clears. In-flight legacy expeditions retain guaranteed loot. The highest unlocked
+arcade level is selected by default. Direct paths: /arcade, /hatchery, /critterdex,
+/expeditions.
 All currency is earned in-game. Browser scores are not anti-cheat hardened.
 
 ```sh

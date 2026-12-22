@@ -47,27 +47,54 @@ func TestExpedition(t *testing.T) {
 	if _, e = s.Start(); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = s.Reward("Wire", 12, 1); e != nil {
+	for stage := 1; stage <= TrailLength; stage++ {
+		st, _ := s.Get()
+		if st.Expedition != stage {
+			t.Fatal("wrong stage", st.Expedition, stage)
+		}
+		if st.TrailRelicPending {
+			if _, e = ChallengeFor(st, TrailGames(stage)[0], 1, true); e == nil {
+				t.Fatal("missing relic accepted")
+			}
+			if _, e = s.Relic("Power Pollen"); e != nil {
+				t.Fatal(e)
+			}
+			st, _ = s.Get()
+		}
+		c, e := ChallengeFor(st, TrailGames(stage)[0], 1, true)
+		if e != nil {
+			t.Fatal(e)
+		}
+		r, e := s.RewardChallenge(c, c.Goal)
+		if e != nil || r.State.TrailBest != stage {
+			t.Fatal(stage, r, e)
+		}
+		if _, e = s.RewardChallenge(c, c.Goal); e == nil {
+			t.Fatal("stale stage accepted")
+		}
+	}
+	st, _ := s.Get()
+	if st.Expedition != 0 || st.Prestige != 20 || st.TrailBest != 100 {
+		t.Fatal(st)
+	}
+	s.Start()
+	st, _ = s.Get()
+	c, _ := ChallengeFor(st, TrailGames(1)[0], 1, true)
+	if c.Assist < 20 {
+		t.Fatal("retry boost missing")
+	}
+	r, e := s.RewardChallenge(c, c.Goal-1)
+	if e != nil || r.State.Expedition != 0 || r.State.TrailBest != 100 {
+		t.Fatal(r, e)
+	}
+	s.Start()
+	st, _ = s.Get()
+	if _, e = s.RewardChallenge(c, c.Goal); e == nil {
+		t.Fatal("stale run accepted")
+	}
+	c, _ = ChallengeFor(st, TrailGames(1)[0], 1, true)
+	if _, e = s.EndTrail(c); e != nil {
 		t.Fatal(e)
-	}
-	if _, e = s.Reward("Wire", 12, 1); e == nil {
-		t.Fatal("stale stage accepted")
-	}
-	if _, e = s.Reward("Wire", 12, 2); e == nil {
-		t.Fatal("missing relic accepted")
-	}
-	if _, e = s.Relic("Lucky Charm"); e != nil {
-		t.Fatal(e)
-	}
-	if _, e = s.Reward("Wire", 12, 2); e != nil {
-		t.Fatal(e)
-	}
-	if _, e = s.Relic("Time Crystal"); e != nil {
-		t.Fatal(e)
-	}
-	r, e := s.Reward("Decode", 12, 3)
-	if e != nil || r.State.Prestige != 1 || r.State.Expedition != 0 {
-		t.Fatalf("clear %+v %v", r, e)
 	}
 }
 func TestConcurrentHatchAndUpgrade(t *testing.T) {
