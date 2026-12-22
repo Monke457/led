@@ -119,9 +119,14 @@ func TestCritterOneTimeRewards(t *testing.T) {
 		if w.Code != 200 {
 			t.Fatalf("begin %s: %s", g, w.Body)
 		}
-		var v map[string]string
-		json.Unmarshal(w.Body.Bytes(), &v)
-		body := `{"Action":"finish","Token":"` + v["token"] + `","Score":12}`
+		var v struct {
+			Token     string
+			Challenge critter.Challenge
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
+			t.Fatal(err)
+		}
+		body := `{"Action":"finish","Token":"` + v.Token + `","Score":12}`
 		if w = post(body, "", true); w.Code != 200 {
 			t.Fatalf("finish %s: %s", g, w.Body)
 		}

@@ -1,63 +1,133 @@
-// Each minigame owns its input and animation lifecycle. Scores are arcade points.
-function startGame(id,token,expedition){
- const def=games.find(g=>g.id===id),dlg=$("#gameDialog");let score=0,ended=false,started=false,raf=0,cleanup=[],last=0;
- const relic=n=>expedition&&state.Relics.includes(n);
- const run={id,token,expedition,stop:()=>{ended=true;cancelAnimationFrame(raf);cleanup.forEach(f=>f())}};activeGame=run;
- $("#gameTitle").textContent=def.title;$("#gameMode").textContent=expedition?"EXPEDITION · STAGE "+state.Expedition:"ARCADE";$("#gameInfo").innerHTML="<p>"+def.tip+"</p>";$("#score").textContent="0";$("#gameExtra").textContent="";$("#gameArea").innerHTML="";$("#gameResult").innerHTML="";$("#gameControls").innerHTML='<button class="primary" id="startRun">Start ▸</button>';
+// Minigame input is scoped to the active run. No in-run finish buttons: a level
+// clears automatically at its goal or ends on failure.
+function startGame(challenge,token){
+ const id=challenge.Game, level=challenge.Level, goal=challenge.Goal, assist=challenge.Assist, expedition=challenge.TrailStage>0;
+ const def=games.find(g=>g.id===id),dlg=$("#gameDialog");
+ let score=0,ended=false,started=false,raf=0,cleanup=[],last=0;
+ const run={id,token,expedition,stop:()=>{ended=true;cancelAnimationFrame(raf);cleanup.forEach(f=>f());cleanup=[]}};
+ activeGame=run;
+ $("#gameTitle").textContent=def.title;
+ $("#gameMode").textContent=expedition?"ARCADE TRAIL · STAGE "+challenge.TrailStage:"LEVEL "+level+" / "+maxLevel;
+ $("#gameInfo").innerHTML="<p>"+def.tip+"</p><p class='goal-text'>"+goalDescription(id,goal)+" · "+(assist?creature(challenge.Buddy).Name+" boost +"+assist:"No matching buddy boost")+"</p>";
+ $("#score").textContent="0 / "+goal;$("#gameExtra").textContent="";$("#gameArea").innerHTML="";$("#gameResult").innerHTML="";
+ $("#gameControls").innerHTML='<button class="primary full-action" id="startRun">Start ▸</button>';
  function on(el,event,fn,opt){el.addEventListener(event,fn,opt);cleanup.push(()=>el.removeEventListener(event,fn,opt))}
- function points(n){score+=n;$("#score").textContent=score}
+ function points(n){
+  if(ended)return;
+  score+=n;$("#score").textContent=score+" / "+goal;
+  if(score>=goal)finish("Level cleared!");
+ }
  function extra(s){$("#gameExtra").textContent=s}
- async function finish(message="Run complete!") {if(ended)return;run.stop();$("#gameControls").innerHTML="";$("#gameResult").textContent="Saving your run…";try{let v=await api("finish",{Token:token,Score:score});$("#gameResult").innerHTML='<h2>'+message+'</h2><p>Score '+score+' · ✦ +'+v.Reward+' Starbits</p><p>'+v.Message+'</p>';$("#gameControls").innerHTML='<button class="primary" id="again">'+(expedition?'Continue expedition':'Play again ▸')+'</button><button class="secondary" id="leave">Back</button>';$("#again").onclick=()=>{closeGame();if(expedition)show("expedition");else document.querySelector('[data-game="'+id+'"]').click()};$("#leave").onclick=closeGame;render()}catch(e){$("#gameResult").textContent="Could not save: "+e.message}}
- function canvas(w=320,h=240){let c=document.createElement("canvas");c.width=w;c.height=h;$("#gameArea").append(c);let ctx=c.getContext("2d");ctx.imageSmoothingEnabled=false;return {c,ctx,w,h}}
- function loop(fn){function frame(t){if(ended)return;let dt=last?Math.min((t-last)/1000,.033):0;last=t;fn(dt,t/1000);if(!ended)raf=requestAnimationFrame(frame)}raf=requestAnimationFrame(frame)}
+ async function finish(message="Run complete!"){
+  if(ended)return;run.stop();$("#gameControls").innerHTML="";$("#gameResult").textContent="Saving your run…";
+  try{
+   let v=await api("finish",{Token:token,Score:score});
+   if(v.FirstClear)delete selectedLevels[id];
+   $("#gameResult").innerHTML='<h2>'+message+'</h2><p>Score '+score+' / '+goal+' · ✦ +'+v.Reward+' Starbits</p><p>'+v.Message+'</p>'+(v.FirstClear&&level<maxLevel?'<p class="clear-next">Level '+(level+1)+' unlocked!</p>':'');
+   $("#gameControls").innerHTML='<button class="primary full-action" id="again">'+(expedition?'Return to trail':v.FirstClear&&level<maxLevel?'Next level ▸':'Play again ▸')+'</button><button class="secondary" id="leave">Back</button>';
+   $("#again").onclick=()=>{closeGame();if(expedition)show("expedition");else document.querySelector('[data-game="'+id+'"]').click()};
+   $("#leave").onclick=closeGame;render();
+  }catch(e){$("#gameResult").textContent="Could not save: "+e.message}
+ }
+ function canvas(w=320,h=240){
+  let c=document.createElement("canvas");c.width=w;c.height=h;
+  c.style.width="min(100%, "+(54*w/h)+"dvh)";c.style.margin="0 auto";
+  $("#gameArea").append(c);let ctx=c.getContext("2d");ctx.imageSmoothingEnabled=false;return {c,ctx,w,h};
+ }
+ function loop(fn){function frame(t){if(ended)return;let dt=last?Math.min((t-last)/1000,.05):0;last=t;fn(dt,t/1000);if(!ended)raf=requestAnimationFrame(frame)}raf=requestAnimationFrame(frame)}
  function keyboard(fn){on(window,"keydown",e=>{if(!started||ended||e.repeat)return;if(["Space","ArrowLeft","ArrowRight","Digit1","Digit2","Digit3","Digit4"].includes(e.code)){e.preventDefault();fn(e.code)}})}
  function pos(c,e){let r=c.getBoundingClientRect();return {x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}}
- function control(label,fn){let b=document.createElement("button");b.className="primary";b.textContent=label;on(b,"click",fn);$("#gameControls").append(b)}
+ function control(label,fn){let b=document.createElement("button");b.className="primary full-action";b.textContent=label;on(b,"pointerdown",e=>{if(e.isPrimary&&e.button===0){e.preventDefault();fn()}});on(b,"click",e=>{if(e.detail===0)fn()});$("#gameControls").append(b)}
  function backdrop(c,w,h,colors=["#b4e3f6","#a1c8ed"]){Art.rect(c,0,0,w,h,colors[0]);for(let i=0;i<7;i++){let x=(i*67)%w,y=12+i%3*20;Art.rect(c,x,y+5,34,7,"#fff8ed");Art.rect(c,x+7,y,20,9,"#fff8ed")}Art.rect(c,0,h-13,w,13,colors[1]);Art.rect(c,0,h-15,w,3,"#fff6d7")}
- function setup(fn){$("#startRun").onclick=()=>{started=true;$("#gameControls").innerHTML="";fn();if(id!=="Wire"){let bank=document.createElement("button");bank.className="secondary";bank.textContent="Finish & save";bank.onclick=()=>finish("Run complete!");$("#gameControls").append(bank)}}}
+ function setup(fn){$("#startRun").onclick=()=>{started=true;$("#gameControls").innerHTML="";fn()}}
  if(id==="Sky"){
-  const {c,ctx,w,h}=canvas();let y=112,v=0,pipes=[],timer=0,rescue=relic("Soft Landing")?1:0, inv=0;
-  const gap=94,px=68,rad=10;let g=creature(state.Equipped);
-  function flap(){if(started&&!ended)v=-130}
+  const {c,ctx,w,h}=canvas();let y=112,v=0,pipes=[],timer=0,rescue=(challenge.Rescue?1:0)+Math.floor(assist/12),inv=0;
+  const gap=Math.max(58,Math.min(135,116-(level-1)*5+assist*1.8)),px=68,rad=10,speed=Math.max(42,58+(level-1)*6-assist);
+  let g=creature(challenge.Buddy);
+  function flap(){if(started&&!ended)v=-132}
   function paint(){backdrop(ctx,w,h);for(const p of pipes){let top=p.y-gap/2,bottom=p.y+gap/2;for(let [yy,hh] of [[0,top],[bottom,h-bottom-13]]){Art.rect(ctx,p.x,yy,27,hh,"#597aa7");Art.rect(ctx,p.x+3,yy,21,hh,"#82c9d7");Art.rect(ctx,p.x+5,yy,4,hh,"#c6edf3")}Art.rect(ctx,p.x-3,top-5,33,5,"#5477a6");Art.rect(ctx,p.x-3,bottom,33,5,"#5477a6")}ctx.save();ctx.translate(px-19,y-19);ctx.scale(.8,.8);if(inv>0)ctx.globalAlpha=.55;Art.paint(ctx,g);ctx.restore()}
-  paint();setup(()=>{control("Flap ↑",flap);on(c,"pointerdown",flap);keyboard(k=>{if(k==="Space")flap()});pipes.push({x:w,y:115,passed:false});v=-65;loop(dt=>{v+=300*dt;y+=v*dt;inv=Math.max(0,inv-dt);timer+=dt;if(timer>2.2){timer=0;pipes.push({x:w+5,y:68+Math.random()*96,passed:false})}for(const p of pipes){p.x-=Math.min(95,58+score*.25)*dt;if(!p.passed&&p.x+27<px-rad){p.passed=true;points(4)}}
-    pipes=pipes.filter(p=>p.x>-40);let hit=y-rad<0||y+rad>h-14||pipes.some(p=>px+rad>p.x&&px-rad<p.x+27&&(y-rad<p.y-gap/2||y+rad>p.y+gap/2));if(hit&&inv===0){if(rescue){rescue--;inv=1.7;y=Math.max(28,Math.min(h-42,y));v=-40;extra("Rescue used!")}else{paint();finish("Crash landing!");return}}paint()})});
+  paint();setup(()=>{control("Flap ↑",flap);on(c,"pointerdown",e=>{if(e.isPrimary)flap()});keyboard(k=>{if(k==="Space")flap()});pipes.push({x:190,y:115,passed:false});v=-55;loop(dt=>{v+=300*dt;y+=v*dt;inv=Math.max(0,inv-dt);timer+=dt;if(timer>Math.max(1.45,2.15-level*.045)){timer=0;pipes.push({x:w+5,y:Math.max(gap/2+10,Math.min(h-25-gap/2,68+Math.random()*96)),passed:false})}
+   for(const p of pipes){p.x-=speed*dt;if(!p.passed&&p.x+27<px-rad){p.passed=true;points(4);if(ended)return}}
+   pipes=pipes.filter(p=>p.x>-40);let hit=y-rad<0||y+rad>h-14||pipes.some(p=>px+rad>p.x&&px-rad<p.x+27&&(y-rad<p.y-gap/2||y+rad>p.y+gap/2));if(hit&&inv===0){if(rescue){rescue--;inv=1.4;y=Math.max(28,Math.min(h-42,y));v=-40;extra("Rescue! "+rescue+" left")}else{paint();finish("Crash landing!");return}}paint()})});
  }
  if(id==="Stack"){
-  const {c,ctx,w,h}=canvas();let blocks=[{x:105,w:110}],moving={x:0,w:110},dir=1,rescue=relic("Soft Landing")?1:0, palette=["#a58be8","#fdabc9","#ffd47a","#92dfbe","#92cce8"];
-  function paint(){backdrop(ctx,w,h,["#ffe0c4","#dca8ac"]);let visible=blocks.slice(-12);visible.forEach((b,i)=>{let yy=h-29-i*16;Art.rect(ctx,b.x,yy,b.w,16,"#76566f");Art.rect(ctx,b.x+2,yy+2,b.w-4,12,palette[(i+blocks.length-visible.length)%5]);Art.rect(ctx,b.x+4,yy+2,Math.max(1,b.w-8),3,"#fff6da")});let yy=h-29-visible.length*16;Art.rect(ctx,moving.x,yy,moving.w,16,"#76566f");Art.rect(ctx,moving.x+2,yy+2,moving.w-4,12,palette[blocks.length%5]);Art.rect(ctx,moving.x+4,yy+2,Math.max(1,moving.w-8),3,"#fff6da")}
-  function drop(){if(!started||ended)return;let prev=blocks.at(-1),left=Math.max(prev.x,moving.x),right=Math.min(prev.x+prev.w,moving.x+moving.w),width=right-left;if(width<4){if(rescue){rescue--;moving={x:0,w:prev.w};extra("Rescue used!");return}finish("Tower toppled!");return}if(Math.abs(moving.x-prev.x)<5){left=prev.x;width=prev.w;points(5);extra("Perfect!")}else{points(3);extra("Nice stack")}blocks.push({x:left,w:width});moving={x:dir>0?0:w-width,w:width};if(blocks.length>60)finish("Sky-high tower!")}
-  paint();setup(()=>{control("Drop layer ↓",drop);on(c,"pointerdown",drop);keyboard(k=>{if(k==="Space")drop()});loop(dt=>{moving.x+=dir*(85+score*.8)*dt;if(moving.x<=0){moving.x=0;dir=1}if(moving.x+moving.w>=w){moving.x=w-moving.w;dir=-1}paint()})});
+  const {c,ctx,w,h}=canvas();let width=Math.max(56,112-(level-1)*4+assist*1.2),blocks=[{x:(w-width)/2,w:width}],moving={x:0,w:width},dir=1,rescue=(challenge.Rescue?1:0)+Math.floor(assist/12),palette=["#a58be8","#fdabc9","#ffd47a","#92dfbe","#92cce8"];
+  function paint(){backdrop(ctx,w,h,["#ffe0c4","#dca8ac"]);let visible=blocks.slice(-12);visible.forEach((b,i)=>{let yy=h-29-i*16;Art.rect(ctx,b.x,yy,b.w,16,"#76566f");Art.rect(ctx,b.x+2,yy+2,Math.max(1,b.w-4),12,palette[(i+blocks.length-visible.length)%5]);Art.rect(ctx,b.x+4,yy+2,Math.max(1,b.w-8),3,"#fff6da")});let yy=h-29-visible.length*16;Art.rect(ctx,moving.x,yy,moving.w,16,"#76566f");Art.rect(ctx,moving.x+2,yy+2,Math.max(1,moving.w-4),12,palette[blocks.length%5]);Art.rect(ctx,moving.x+4,yy+2,Math.max(1,moving.w-8),3,"#fff6da")}
+  function drop(){if(!started||ended)return;let prev=blocks.at(-1),left=Math.max(prev.x,moving.x),right=Math.min(prev.x+prev.w,moving.x+moving.w),over=right-left;if(over<4){if(rescue){rescue--;moving={x:0,w:prev.w};extra("Rescue! "+rescue+" left");return}finish("Tower toppled!");return}
+   const perfect=Math.abs(moving.x-prev.x)<4+assist*.4;if(perfect){left=prev.x;over=prev.w;extra("Perfect!")}else extra("Nice stack");blocks.push({x:left,w:over});moving={x:dir>0?0:w-over,w:over};paint();points(perfect?5:3)}
+  paint();setup(()=>{control("Drop layer ↓",drop);on(c,"pointerdown",e=>{if(e.isPrimary)drop()});keyboard(k=>{if(k==="Space")drop()});loop(dt=>{moving.x+=dir*Math.max(60,78+level*11-assist*1.5+score*.5)*dt;if(moving.x<=0){moving.x=0;dir=1}if(moving.x+moving.w>=w){moving.x=w-moving.w;dir=-1}paint()})});
  }
  if(id==="Merge"){
-  const {c,ctx,w,h}=canvas(300,280);let fruits=[],next=0,aim=w/2,cool=0,elapsed=0,overflow=0,limit=relic("Time Crystal")?100:75;const radii=[9,13,17,23,29,36,44,52];
-  function drop(x){if(!started||ended||cool>0)return;let r=radii[next];fruits.push({x:Math.max(r+8,Math.min(w-r-8,x)),y:28,r,i:next,vx:0,vy:0});next=Math.floor(Math.random()*3);cool=.42}
-  function paint(){Art.rect(ctx,0,0,w,h,"#fff0bd");Art.rect(ctx,5,42,w-10,h-49,"#f8db91");Art.rect(ctx,4,42,4,h-42,"#a77c6b");Art.rect(ctx,w-8,42,4,h-42,"#a77c6b");Art.rect(ctx,4,h-8,w-8,8,"#a77c6b");for(let x=8;x<w-8;x+=12)Art.rect(ctx,x,56,6,2,"#d98e9b");Art.fruit(ctx,aim,24,radii[next],next);for(let f of fruits)Art.fruit(ctx,f.x,f.y,f.r,f.i)}
-  paint();setup(()=>{control("Drop fruit ↓",()=>drop(aim));on(c,"pointermove",e=>aim=pos(c,e).x);on(c,"pointerdown",e=>{aim=pos(c,e).x;drop(aim)});keyboard(k=>{if(k==="ArrowLeft")aim=Math.max(15,aim-18);if(k==="ArrowRight")aim=Math.min(w-15,aim+18);if(k==="Space")drop(aim)});
-   loop(dt=>{elapsed+=dt;cool=Math.max(0,cool-dt);extra(Math.ceil(Math.max(0,limit-elapsed))+"s");for(let f of fruits){f.vy+=440*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.97;if(f.x-f.r<8){f.x=8+f.r;f.vx=Math.abs(f.vx)*.4}if(f.x+f.r>w-8){f.x=w-8-f.r;f.vx=-Math.abs(f.vx)*.4}if(f.y+f.r>h-8){f.y=h-8-f.r;f.vy=-Math.abs(f.vy)*.12}}
-    // Resolve collision and merge equal sizes; a merged fruit is processed next frame.
-    let merged=false;for(let pass=0;pass<3&&!merged;pass++){outer:for(let i=0;i<fruits.length;i++)for(let j=i+1;j<fruits.length;j++){let a=fruits[i],b=fruits[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.001,over=a.r+b.r-d;if(over<=0)continue;if(a.i===b.i&&a.i<radii.length-1){let k=a.i+1;fruits.splice(j,1);fruits.splice(i,1);fruits.push({x:Math.max(8+radii[k],Math.min(w-8-radii[k],(a.x+b.x)/2)),y:Math.min(h-8-radii[k],(a.y+b.y)/2),r:radii[k],i:k,vx:0,vy:0});points(3+k*2);merged=true;break outer}let nx=dx/d,ny=dy/d;a.x-=nx*over*.5;a.y-=ny*over*.5;b.x+=nx*over*.5;b.y+=ny*over*.5;let sep=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(sep<0){a.vx+=sep*nx*.55;a.vy+=sep*ny*.55;b.vx-=sep*nx*.55;b.vy-=sep*ny*.55}}}
-    if(fruits.some(f=>f.y-f.r<56&&Math.abs(f.vy)<22))overflow+=dt;else overflow=Math.max(0,overflow-dt*2);if(overflow>2||elapsed>=limit||fruits.length>65){paint();finish(overflow>2?"Fruit overflow!":"Merge complete!");return}paint()})});
+  const {c,ctx,w,h}=canvas(240-(level-1)*2,260);let fruits=[],next=0,aim=w/2,cool=0,overflow=0,accumulator=0,gesture=null;
+  const radii=MochiPhysics.radii,overflowLimit=1.8+assist*.1+(challenge.TimeRelic?1.5:0);
+  function aimAt(x){let r=radii[next];aim=Math.max(r+8,Math.min(w-r-8,x))}
+  function drop(){if(!started||ended||cool>0)return;aimAt(aim);fruits.push(MochiPhysics.fruit(aim,27,next));next=Math.floor(Math.random()*3);aimAt(aim);cool=.24}
+  function paint(){Art.rect(ctx,0,0,w,h,"#fff0bd");Art.rect(ctx,5,42,w-10,h-49,"#f8db91");Art.rect(ctx,4,42,4,h-42,"#a77c6b");Art.rect(ctx,w-8,42,4,h-42,"#a77c6b");Art.rect(ctx,4,h-8,w-8,8,"#a77c6b");for(let x=8;x<w-8;x+=12)Art.rect(ctx,x,56,6,2,overflow>.3?"#d45a74":"#d98e9b");for(let y=42;y<h-8;y+=8)Art.rect(ctx,aim,y,1,3,"#fff7d699");Art.fruit(ctx,aim,23,radii[next],next);for(let f of fruits)Art.fruit(ctx,f.x,f.y,f.r,f.i)}
+  paint();setup(()=>{
+   control("Drop at aim ↓",drop);
+   on(c,"pointerdown",e=>{if(!e.isPrimary||e.button!==0)return;aimAt(pos(c,e).x);gesture={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now(),moved:false};c.setPointerCapture(e.pointerId)});
+   on(c,"pointermove",e=>{if(gesture&&gesture.id!==e.pointerId)return;if(!gesture&&e.pointerType!=="mouse")return;aimAt(pos(c,e).x);if(gesture&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>8)gesture.moved=true});
+   on(c,"pointerup",e=>{if(!gesture||gesture.id!==e.pointerId)return;aimAt(pos(c,e).x);let tap=!gesture.moved&&performance.now()-gesture.at<260&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<=8;gesture=null;if(tap)drop()});
+   on(c,"pointercancel",()=>gesture=null);on(c,"lostpointercapture",()=>gesture=null);
+   keyboard(k=>{if(k==="ArrowLeft")aimAt(aim-12);if(k==="ArrowRight")aimAt(aim+12);if(k==="Space")drop()});
+   loop(dt=>{cool=Math.max(0,cool-dt);accumulator+=dt;
+    while(accumulator>=MochiPhysics.dt&&!ended){MochiPhysics.step(fruits,w,h,k=>points(3+k*2));accumulator-=MochiPhysics.dt}
+    if(ended)return;
+    if(fruits.some(f=>f.y-f.r<56&&Math.abs(f.vy)<18))overflow+=dt;else overflow=Math.max(0,overflow-dt*2);
+    extra(overflow>.2?"Overflow "+Math.min(100,Math.round(overflow/overflowLimit*100))+"%":fruits.length+" in jar");paint();
+    if(overflow>=overflowLimit||fruits.length>65)finish("Mochi overflow!");
+   })
+  });
  }
  if(id==="Wire"){
-  const {c,ctx,w,h}=canvas();let nodes=[],edges=[],drag=-1,elapsed=0,limit=relic("Time Crystal")?75:50,stage=0,lock=0;
-  function board(){let n=Math.min(9,5+stage),pts=Array.from({length:n},(_,i)=>({x:w/2+Math.cos(i*2*Math.PI/n)*103,y:h/2+Math.sin(i*2*Math.PI/n)*83}));do{nodes=pts.map(p=>({...p}));for(let i=n-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[nodes[i],nodes[j]]=[nodes[j],nodes[i]]}edges=Array.from({length:n},(_,i)=>[i,(i+1)%n])}while(crossings()===0)}
+  const {c,ctx,w,h}=canvas();let nodes=[],edges=[],drag=-1,elapsed=0,limit=Math.max(20,52-(level-1)*2+assist*1.6+(challenge.TimeRelic?20:0)),stage=0,lock=0;
+  function board(){let n=Math.min(10,5+Math.floor((level-1)/2)+stage),pts=Array.from({length:n},(_,i)=>({x:w/2+Math.cos(i*2*Math.PI/n)*103,y:h/2+Math.sin(i*2*Math.PI/n)*83}));edges=Array.from({length:n},(_,i)=>[i,(i+1)%n]);for(let tries=0;tries<20;tries++){nodes=pts.map(p=>({...p}));for(let i=n-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[nodes[i],nodes[j]]=[nodes[j],nodes[i]]}if(crossings()>0)return}nodes=pts.map(p=>({...p}));[nodes[1],nodes[2]]=[nodes[2],nodes[1]]}
   function orient(a,b,c){return (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)}
   function cross(a,b,c,d){return orient(a,b,c)*orient(a,b,d)<0&&orient(c,d,a)*orient(c,d,b)<0}
   function crossings(){let count=0;for(let i=0;i<edges.length;i++)for(let j=i+1;j<edges.length;j++){let [a,b]=edges[i],[d,e]=edges[j];if(new Set([a,b,d,e]).size===4&&cross(nodes[a],nodes[b],nodes[d],nodes[e]))count++}return count}
-  function paint(){Art.rect(ctx,0,0,w,h,"#d5f1de");for(let x=10;x<w;x+=20)for(let y=10;y<h;y+=20)Art.rect(ctx,x,y,2,2,"#a7d4bb");for(let [a,b] of edges){ctx.strokeStyle="#528f89";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(nodes[a].x,nodes[a].y);ctx.lineTo(nodes[b].x,nodes[b].y);ctx.stroke()}nodes.forEach((n,i)=>{Art.rect(ctx,n.x-10,n.y-10,20,20,"#4d6b82");Art.rect(ctx,n.x-8,n.y-8,16,16,i===drag?"#fff0a5":["#f7a9cc","#b7a7f2","#f9d579"][i%3]);Art.rect(ctx,n.x-5,n.y-5,5,3,"#fff8e7")});}
-  board();paint();setup(()=>{on(c,"pointerdown",e=>{let p=pos(c,e);drag=nodes.findIndex(n=>Math.hypot(n.x-p.x,n.y-p.y)<19);if(drag>=0)c.setPointerCapture(e.pointerId)});on(c,"pointermove",e=>{if(drag<0)return;let p=pos(c,e);nodes[drag]={x:Math.min(w-12,Math.max(12,p.x)),y:Math.min(h-12,Math.max(12,p.y))}});const release=()=>{drag=-1;let separated=nodes.every((n,i)=>nodes.every((m,j)=>i===j||Math.hypot(n.x-m.x,n.y-m.y)>21));if(separated&&crossings()===0&&lock===0){points(12);stage++;lock=.5}};on(c,"pointerup",release);on(c,"pointercancel",()=>{drag=-1});control("Finish run",()=>finish("Tangles untangled!"));loop(dt=>{elapsed+=dt;if(lock>0){lock-=dt;if(lock<=0){lock=0;board()}}extra(Math.ceil(Math.max(0,limit-elapsed))+"s · "+crossings()+" crossings");paint();if(elapsed>=limit)finish("Time up!")})});
+  function paint(){Art.rect(ctx,0,0,w,h,"#d5f1de");for(let x=10;x<w;x+=20)for(let y=10;y<h;y+=20)Art.rect(ctx,x,y,2,2,"#a7d4bb");for(let [a,b] of edges){ctx.strokeStyle="#528f89";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(nodes[a].x,nodes[a].y);ctx.lineTo(nodes[b].x,nodes[b].y);ctx.stroke()}nodes.forEach((n,i)=>{Art.rect(ctx,n.x-10,n.y-10,20,20,"#4d6b82");Art.rect(ctx,n.x-8,n.y-8,16,16,i===drag?"#fff0a5":["#f7a9cc","#b7a7f2","#f9d579"][i%3]);Art.rect(ctx,n.x-5,n.y-5,5,3,"#fff8e7")})}
+  board();paint();setup(()=>{on(c,"pointerdown",e=>{if(!e.isPrimary||lock)return;let p=pos(c,e);drag=nodes.findIndex(n=>Math.hypot(n.x-p.x,n.y-p.y)<19);if(drag>=0)c.setPointerCapture(e.pointerId)});on(c,"pointermove",e=>{if(drag<0||!e.isPrimary)return;let p=pos(c,e);nodes[drag]={x:Math.min(w-12,Math.max(12,p.x)),y:Math.min(h-12,Math.max(12,p.y))}});on(c,"pointerup",()=>{if(drag<0)return;drag=-1;let separated=nodes.every((n,i)=>nodes.every((m,j)=>i===j||Math.hypot(n.x-m.x,n.y-m.y)>21));if(separated&&crossings()===0&&lock===0){stage++;lock=.5;paint();points(12)}});on(c,"pointercancel",()=>drag=-1);loop(dt=>{elapsed+=dt;if(lock>0){lock-=dt;if(lock<=0){lock=0;board()}}extra(Math.ceil(Math.max(0,limit-elapsed))+"s · "+crossings()+" crossings");paint();if(elapsed>=limit)finish("Time up!")})});
  }
  if(id==="Decode"){
-  let seq=[],idx=0,accept=false,timers=[],elapsed=0,limit=relic("Time Crystal")?82:60;const cols=["#f6a5c9","#8ed9ed","#ffdb7d","#a8dfad"],symbols=["♥","◆","✦","●"];
+  let seq=[],idx=0,accept=false,timers=new Set(),flashTimers=[],retries=assist?1+Math.floor(assist/10):0;
+  if(challenge.TimeRelic)retries++;
+  const cols=["#f6a5c9","#8ed9ed","#ffdb7d","#a8dfad"],symbols=["♥","◆","✦","●"],target=goal/4;
   $("#gameArea").innerHTML='<div class="memory-status" id="memoryStatus">Watch, then repeat</div><div class="memory-grid">'+cols.map((c,i)=>'<button style="background:'+c+'" data-pad="'+i+'" aria-label="Pad '+(i+1)+'">'+symbols[i]+'</button>').join("")+'</div>';
-  const pads=$$("[data-pad]");function later(fn,ms){let t=setTimeout(()=>{if(!ended)fn()},ms);timers.push(t)}cleanup.push(()=>timers.forEach(clearTimeout));
-  function flash(i){pads[i].classList.add("lit");later(()=>pads[i].classList.remove("lit"),300)}
-  function round(){accept=false;idx=0;seq.push(Math.floor(Math.random()*4));$("#memoryStatus").textContent="Watch closely…";seq.forEach((n,i)=>later(()=>flash(n),450+i*650));later(()=>{accept=true;$("#memoryStatus").textContent="Your turn! 0 / "+seq.length},450+seq.length*650)}
-  function press(i){if(!accept||ended)return;flash(i);if(seq[idx]!==i){finish("Signal scrambled!");return}idx++;$("#memoryStatus").textContent="Your turn! "+idx+" / "+seq.length;if(idx===seq.length){points(4);accept=false;$("#memoryStatus").textContent="Perfect pattern!";if(seq.length>=12){finish("Signal decoded!");return}later(round,650)}}
-  setup(()=>{pads.forEach((b,i)=>on(b,"click",()=>press(i)));keyboard(k=>{if(k.startsWith("Digit"))press(Number(k.at(-1))-1)});round();loop(dt=>{elapsed+=dt;extra(Math.ceil(Math.max(0,limit-elapsed))+"s");if(elapsed>=limit)finish("Time up!")})});
+  const pads=$$("[data-pad]");
+  function later(fn,ms){let t=setTimeout(()=>{timers.delete(t);if(!ended)fn()},ms);timers.add(t);return t}
+  cleanup.push(()=>timers.forEach(clearTimeout));
+  function flash(i){clearTimeout(flashTimers[i]);timers.delete(flashTimers[i]);pads[i].classList.add("lit");flashTimers[i]=later(()=>pads[i].classList.remove("lit"),180)}
+  function pattern(add=true){
+   accept=false;idx=0;if(add)seq.push(Math.floor(Math.random()*4));
+   $("#memoryStatus").textContent="Watch · "+seq.length+" / "+target;
+   const beat=340+Math.min(assist,20)*5;
+   seq.forEach((n,i)=>later(()=>flash(n),220+i*beat));
+   later(()=>{accept=true;$("#memoryStatus").textContent="Your turn! 0 / "+seq.length},220+(seq.length-1)*beat+180);
+  }
+  function press(i){
+   if(!accept||ended)return;
+   flash(i);
+   if(seq[idx]!==i){accept=false;if(retries>0){retries--;extra(retries+" replays left");$("#memoryStatus").textContent="Buddy saved you! Watch again.";later(()=>pattern(false),420)}else finish("Signal scrambled!");return}
+   idx++;$("#memoryStatus").textContent="Your turn! "+idx+" / "+seq.length;
+   if(idx===seq.length){accept=false;$("#memoryStatus").textContent="Perfect pattern!";points(4);if(!ended)later(()=>pattern(),300)}
+  }
+  setup(()=>{
+   extra(retries+" replays · target "+target);
+   pads.forEach((b,i)=>{
+    // One immediate input per pointer press, with keyboard/accessibility clicks
+    // handled separately. No animation, delay or debounce gates fast taps.
+    on(b,"pointerdown",e=>{if(e.button===0){e.preventDefault();press(i)}});
+    on(b,"click",e=>{if(e.detail===0)press(i)});
+   });
+   keyboard(k=>{if(k.startsWith("Digit"))press(Number(k.at(-1))-1)});pattern();
+  });
  }
  dlg.showModal();
 }
-function closeGame(){if(activeGame){if(!$("#gameResult").textContent.includes("Saving")){if(!$("#gameResult").textContent)api("abandon",{Token:activeGame.token}).catch(()=>{});activeGame.stop();activeGame=null;$("#gameDialog").close()}else toast("Saving your run, one moment…")}}
+function closeGame(){
+ if(activeGame){if(!$("#gameResult").textContent.includes("Saving")){
+  if(!$("#gameResult").textContent)api("abandon",{Token:activeGame.token}).catch(()=>{});
+  activeGame.stop();activeGame=null;$("#gameDialog").close();
+ }else toast("Saving your run, one moment…")}
+}
 $("#closeGame").onclick=closeGame;$("#gameDialog").addEventListener("cancel",e=>{e.preventDefault();closeGame()});

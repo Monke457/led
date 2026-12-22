@@ -79,12 +79,17 @@ up the database with the server stopped.
 Play Cloud Hopper, Snack Stack, Mochi Merge, Tangle Trouble and Bleep Bloops.
 Earn Starbits, hatch eggs (80 Starbits; every tenth guarantees Rare or better),
 upgrade buddies using Stardust, collect passive garden income, and clear
-three-stage expeditions. 18 original creatures and six rarity tiers are available.
+60 arcade levels (12 per game), with matching buddy gameplay assists. Send up to
+three critters on timed expeditions for guaranteed loot, or play a three-stage
+Arcade Trail with temporary relics. 18 original creatures and six rarity tiers are available.
+Existing SQLite saves retain currency and critters; new level and mission progress
+starts empty. The highest unlocked level is selected by default.
 All currency is earned in-game. Browser scores are not anti-cheat hardened.
 
 ```sh
 go test ./...
 go vet ./...
+node tests/critter_physics_test.js
 ```
 
 Optional Chromium smoke tests use a disposable save on a separate port. In one

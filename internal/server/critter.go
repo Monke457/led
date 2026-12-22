@@ -13,9 +13,8 @@ import (
 )
 
 type critterRun struct {
-	Game  string
-	Stage int
-	At    time.Time
+	Challenge critter.Challenge
+	At        time.Time
 }
 type critterHandler struct {
 	store *critter.Store
@@ -50,7 +49,7 @@ func (app *webApp) critterMux(s *critter.Store) http.Handler {
 			fail(w, e, 500)
 			return
 		}
-		send(w, map[string]any{"state": st, "creatures": critter.Creatures})
+		send(w, map[string]any{"state": st, "creatures": critter.Creatures, "routes": critter.MissionRoutes, "maxLevel": critter.MaxLevel})
 	}))
 	m.HandleFunc("POST /api/action", authenticated(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Content-Type") != "application/json" {
@@ -74,7 +73,8 @@ func fail(w http.ResponseWriter, e error, status int) {
 
 type critterAction struct {
 	Action, ID, Game, Token string
-	Score                   int
+	Score, Level            int
+	Team                    []string
 	Expedition              bool
 }
 
@@ -95,28 +95,23 @@ func (a *critterHandler) action(w http.ResponseWriter, r *http.Request) {
 		v, e = a.store.Equip(q.ID)
 	case "upgrade":
 		v, e = a.store.Upgrade(q.ID)
+	case "dispatch":
+		v, e = a.store.Dispatch(q.ID, q.Team)
+	case "claimMission":
+		v, e = a.store.ClaimMission()
 	case "expedition":
 		v, e = a.store.Start()
 	case "relic":
 		v, e = a.store.Relic(q.ID)
 	case "begin":
-		ok := false
-		for _, g := range critter.Games {
-			if g == q.Game {
-				ok = true
-			}
-		}
-		if !ok {
-			fail(w, errors.New("Invalid game"), 400)
-			return
-		}
 		st, err := a.store.Get()
 		if err != nil {
 			fail(w, err, 500)
 			return
 		}
-		if q.Expedition && (st.Expedition == 0 || len(st.Relics) != st.Expedition-1) {
-			fail(w, errors.New("Choose a relic first"), 400)
+		challenge, err := critter.ChallengeFor(st, q.Game, q.Level, q.Expedition)
+		if err != nil {
+			fail(w, err, 400)
 			return
 		}
 		b := make([]byte, 16)
@@ -136,13 +131,9 @@ func (a *critterHandler) action(w http.ResponseWriter, r *http.Request) {
 			fail(w, errors.New("Too many open runs"), 429)
 			return
 		}
-		stage := 0
-		if q.Expedition {
-			stage = st.Expedition
-		}
-		a.runs[token] = critterRun{q.Game, stage, time.Now()}
+		a.runs[token] = critterRun{challenge, time.Now()}
 		a.mu.Unlock()
-		send(w, map[string]string{"token": token})
+		send(w, map[string]any{"token": token, "challenge": challenge})
 		return
 	case "abandon":
 		a.mu.Lock()
@@ -159,7 +150,7 @@ func (a *critterHandler) action(w http.ResponseWriter, r *http.Request) {
 			fail(w, errors.New("Run expired or already claimed"), 400)
 			return
 		}
-		v, e = a.store.Reward(rr.Game, q.Score, rr.Stage)
+		v, e = a.store.RewardChallenge(rr.Challenge, q.Score)
 	default:
 		e = errors.New("Unknown action")
 	}

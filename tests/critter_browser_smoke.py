@@ -31,63 +31,92 @@ with sync_playwright() as p:
     def start(name):
         page.locator("[data-game="+name+"]").click()
         page.locator("#startRun").click()
-    def finish(name):
-        page.get_by_role("button",name=name,exact=True).click()
-        page.locator("#leave").wait_for()
-        assert "Starbits" in page.locator("#gameResult").inner_text()
+    def score():
+        return int(page.locator("#score").inner_text().split(" / ")[0])
+    def finish(cleared=False):
+        page.locator("#leave").wait_for(timeout=20000)
+        result=page.locator("#gameResult").inner_text()
+        assert "Starbits" in result,result
+        if cleared: assert "Level cleared!" in result,result
         page.locator("#leave").click()
+    # Begin a background mission before playing.
+    page.locator("[data-page=expedition]").click()
+    page.locator("[data-action=dispatch][data-id=meadow]").click()
+    page.locator("#missionClock").wait_for()
+    assert page.locator("#claimMission").is_disabled()
+    page.reload()
+    page.locator("[data-page=expedition]").click()
+    assert page.locator("#missionClock").is_visible()
+    page.locator("[data-page=arcade]").click()
     start("Sky")
-    # Test touch/click control and ability to bank a run.
-    page.locator("#gameArea canvas").click()
-    page.wait_for_timeout(150)
-    finish("Finish & save")
-    print("Sky finished",flush=True)
+    page.locator("#gameControls button").click()
+    assert page.locator("#gameControls button").count()==1
+    assert "Flap" in page.locator("#gameControls button").inner_text()
+    finish()
+    print("Sky automatic failure and tap control passed",flush=True)
     start("Stack")
-    # Detect moving block color in canvas and drop precisely over the first block.
-    page.wait_for_function("""()=>{const c=document.querySelector('#gameArea canvas');const a=c.getContext('2d').getImageData(0,196,320,1).data;let x=-1;for(let i=0;i<320;i++)if(a[i*4]===118&&a[i*4+1]===86&&a[i*4+2]===111){x=i;break}return x>=98&&x<=112}""", timeout=5000)
-    page.keyboard.press("Space")
-    page.wait_for_timeout(50)
-    assert int(page.locator("#score").inner_text())>=3
-    finish("Finish & save")
-    print("Stack scored",flush=True)
+    for layer in range(6):
+        if page.locator("#leave").is_visible():break
+        page.wait_for_function("""layer=>{const c=document.querySelector('#gameArea canvas');const ctx=c.getContext('2d');const first=y=>{let a=ctx.getImageData(0,y,320,1).data;for(let i=0;i<320;i++)if(a[i*4]===118&&a[i*4+1]===86&&a[i*4+2]===111)return i;return -1000};let y=240-29-(layer+1)*16+1;return Math.abs(first(y)-first(y+16))<=3&&first(y)>=0}""",arg=layer,timeout=5000)
+        page.keyboard.press("Space")
+        page.wait_for_timeout(50)
+    finish(True)
+    print("Stack automatic clear passed",flush=True)
     start("Merge")
     canvas=page.locator("#gameArea canvas")
     box=canvas.bounding_box()
-    canvas.click(position={"x":box["width"]/2,"y":box["height"]/4})
-    page.wait_for_timeout(1300)
-    canvas.click(position={"x":box["width"]/2,"y":box["height"]/4})
-    page.wait_for_function("Number(document.querySelector('#score').textContent)>0",timeout=8000)
-    finish("Finish & save")
-    print("Merge scored",flush=True)
+    x,y=box["x"]+box["width"]/2,box["y"]+box["height"]/4
+    page.mouse.move(x-40,y);page.mouse.down();page.wait_for_timeout(400);page.mouse.move(x,y);page.mouse.up()
+    assert "0 in jar" in page.locator("#gameExtra").inner_text()
+    for _ in range(8):
+        if page.locator("#leave").is_visible():break
+        page.mouse.click(x,y)
+        page.wait_for_timeout(1100)
+    finish(True)
+    print("Merge hold, tap and clear passed",flush=True)
     start("Wire")
     canvas=page.locator("#gameArea canvas")
     box=canvas.bounding_box()
     def screen(x,y):return box["x"]+x*box["width"]/320, box["y"]+y*box["height"]/240
     order=[4,2,3,0,1]
     for i,old in enumerate(order):
-        if int(page.locator("#score").inner_text())>0:break
+        if score()>0:break
         a=old*2*math.pi/5;b=(i+.5)*2*math.pi/5
         startx,starty=screen(160+103*math.cos(a),120+83*math.sin(a))
         endx,endy=screen(160+70*math.cos(b),120+54*math.sin(b))
         page.mouse.move(startx,starty);page.mouse.down();page.mouse.move(endx,endy,steps=5);page.mouse.up()
-    page.wait_for_function("Number(document.querySelector('#score').textContent)>=12",timeout=5000)
-    finish("Finish run")
+    page.wait_for_function("parseInt(document.querySelector('#score').textContent)>=12",timeout=5000)
+    finish(True)
     print("Wire solved",flush=True)
     start("Decode")
-    page.get_by_text("Your turn! 0 / 1",exact=True).wait_for()
-    page.locator("[data-pad='0']").click()
-    page.wait_for_function("Number(document.querySelector('#score').textContent)>=4")
-    finish("Finish & save")
-    print("Decode scored",flush=True)
+    for n in range(1,4):
+        page.get_by_text("Your turn! 0 / "+str(n),exact=True).wait_for()
+        # Real event path; burst all taps in one browser task, with no debounce delays.
+        page.evaluate("""n=>{const b=document.querySelector('[data-pad="0"]');for(let i=0;i<n;i++){b.dispatchEvent(new PointerEvent('pointerdown',{button:0,pointerType:'touch',isPrimary:true,bubbles:true,cancelable:true}));b.dispatchEvent(new MouseEvent('click',{detail:1,bubbles:true}))}}""",n)
+    finish(True)
+    print("Decode fast burst inputs and automatic clear passed",flush=True)
+    page.locator("[data-page=expedition]").click()
+    page.locator("#claimMission").wait_for()
+    page.wait_for_function("!document.querySelector('#claimMission').disabled",timeout=40000)
+    page.locator("#claimMission").click()
+    page.get_by_text("Expedition loot:",exact=False).first.wait_for()
     page.reload();page.locator("[data-game]").first.wait_for()
     st=page.request.get(BASE+"/api/state").json()["state"]
     assert st["Runs"]==5 and st["Hatches"]==1 and st["Best"]["Wire"]>=12
+    assert all(st["Levels"][g]==1 for g in ["Stack","Merge","Wire","Decode"]),st["Levels"]
+    assert st["Mission"] is None and st["MissionClears"]["meadow"]==1
+    assert page.locator('[data-level="Decode"]').input_value()=="2"
     assert not errors,errors
     phone=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1,http_credentials=CREDS)
     phone.goto(BASE);phone.locator("[data-game]").first.wait_for()
     assert phone.evaluate("document.documentElement.scrollWidth===innerWidth")
     assert phone.request.get(BASE+"/api/state").json()["state"]["Runs"]==5
     if os.getenv("CRITTER_SCREENSHOTS"):phone.screenshot(path=os.path.join(os.environ["CRITTER_SCREENSHOTS"],"mobile.png"),full_page=True,animations="disabled")
+    phone.locator("[data-game=Merge]").tap()
+    phone.locator("#startRun").tap()
+    phone.locator("#gameArea canvas").tap()
+    phone.wait_for_function("document.querySelector('#gameExtra').textContent==='1 in jar'")
+    phone.locator("#closeGame").tap()
     phone.locator("[data-page=collection]").tap()
     assert phone.locator(".critter-card").count()==18
     browser.close()

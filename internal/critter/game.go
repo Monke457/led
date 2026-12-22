@@ -55,13 +55,21 @@ type State struct {
 	Relics                                  []string
 	GardenAt                                int64
 	GardenUnits                             int64
+	Levels                                  map[string]int
+	Mission                                 *Mission
+	MissionClears                           map[string]int
+	TrailMessage                            string
+	MissionMessage                          string
 }
 type Result struct {
-	State     State
-	Message   string
-	Hatch     string
-	Reward    int
-	Duplicate bool
+	State      State
+	Message    string
+	Hatch      string
+	Reward     int
+	Duplicate  bool
+	Cleared    bool
+	FirstClear bool
+	ClearBonus int
 }
 type Store struct {
 	db *sql.DB
@@ -69,7 +77,7 @@ type Store struct {
 }
 
 func Fresh() State {
-	return State{Bits: 160, GardenAt: time.Now().Unix(), Owned: map[string]Owned{"miso": {1, 1}}, Equipped: "miso", Best: map[string]int{}, Relics: []string{}}
+	return State{Bits: 160, GardenAt: time.Now().Unix(), Owned: map[string]Owned{"miso": {1, 1}}, Equipped: "miso", Best: map[string]int{}, Relics: []string{}, Levels: map[string]int{}, MissionClears: map[string]int{}}
 }
 func Open(path string) (*Store, error) {
 	db, e := sql.Open("sqlite3", path)
@@ -106,6 +114,15 @@ func (s *Store) read() (State, error) {
 	e := s.db.QueryRow("SELECT data FROM save WHERE id=1").Scan(&raw)
 	if e == nil {
 		e = json.Unmarshal([]byte(raw), &st)
+		if st.Levels == nil {
+			st.Levels = map[string]int{}
+		}
+		if st.MissionClears == nil {
+			st.MissionClears = map[string]int{}
+		}
+		if st.Relics == nil {
+			st.Relics = []string{}
+		}
 	}
 	return st, e
 }
@@ -225,6 +242,12 @@ func Bonus(st State, name string, expedition bool) int {
 	return b
 }
 func (s *Store) Reward(name string, score int, stage int) (Result, error) {
+	return s.reward(name, score, stage, nil)
+}
+func (s *Store) RewardChallenge(c Challenge, score int) (Result, error) {
+	return s.reward(c.Game, score, c.TrailStage, &c)
+}
+func (s *Store) reward(name string, score int, stage int, challenge *Challenge) (Result, error) {
 	return s.change(func(st *State, r *Result) error {
 		expedition := stage != 0
 		valid := false
@@ -243,7 +266,11 @@ func (s *Store) Reward(name string, score int, stage int) (Result, error) {
 		if bits > 120 {
 			bits = 120
 		}
-		bits = bits * (100 + Bonus(*st, name, expedition)) / 100
+		pct := Bonus(*st, name, expedition)
+		if challenge != nil {
+			pct = challenge.Bonus
+		}
+		bits = bits * (100 + pct) / 100
 		st.Bits += bits
 		st.XP += score + 5
 		st.Runs++
@@ -253,11 +280,24 @@ func (s *Store) Reward(name string, score int, stage int) (Result, error) {
 		if score >= 10 {
 			st.Dust++
 		}
+		if challenge != nil {
+			r.Cleared = score >= challenge.Goal
+			if !expedition && r.Cleared && challenge.Level == st.Levels[name]+1 {
+				st.Levels[name] = challenge.Level
+				r.FirstClear = true
+				r.ClearBonus = 12 + challenge.Level*5
+				st.Bits += r.ClearBonus
+				st.Dust += 1 + challenge.Level/3
+				r.Message = fmt.Sprintf("Level %d cleared! First clear +%d Starbits · +%d Stardust", challenge.Level, r.ClearBonus, 1+challenge.Level/3)
+			} else if !expedition && r.Cleared {
+				r.Message = fmt.Sprintf("Level %d cleared again!", challenge.Level)
+			}
+		}
 		if expedition {
 			if score < 8 {
 				st.Expedition = 0
 				st.Relics = []string{}
-				r.Message = "Expedition ended. Loot kept."
+				r.Message = fmt.Sprintf("Trail ended · score %d / 8. +%d Starbits kept.", score, bits)
 			} else if st.Expedition == 3 {
 				st.Bits += 100
 				st.Dust += 10
@@ -267,13 +307,19 @@ func (s *Store) Reward(name string, score int, stage int) (Result, error) {
 				r.Message = "Expedition cleared! +100 Starbits, +10 Stardust, permanent +5% rewards."
 			} else {
 				st.Expedition++
-				r.Message = "Stage cleared! Choose a relic."
+				r.Message = fmt.Sprintf("Trail stage %d cleared! +%d Starbits. Choose a relic.", stage, bits)
 			}
+		}
+		if expedition {
+			st.TrailMessage = r.Message
 		}
 		if r.Message == "" {
 			r.Message = fmt.Sprintf("+%d Starbits", bits)
 		}
-		r.Reward = bits
+		r.Reward = bits + r.ClearBonus
+		if expedition && stage == 3 && score >= 8 {
+			r.Reward += 100
+		}
 		return nil
 	})
 }
@@ -284,7 +330,8 @@ func (s *Store) Start() (Result, error) {
 		}
 		st.Expedition = 1
 		st.Relics = []string{}
-		r.Message = "Expedition begun"
+		r.Message = "Arcade trail begun · score 8 or more in the next challenge."
+		st.TrailMessage = r.Message
 		return nil
 	})
 }
@@ -298,6 +345,7 @@ func (s *Store) Relic(name string) (Result, error) {
 		}
 		st.Relics = append(st.Relics, name)
 		r.Message = "Relic acquired"
+		st.TrailMessage = r.Message
 		return nil
 	})
 }
