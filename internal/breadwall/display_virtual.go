@@ -1,6 +1,6 @@
 //go:build !rpi
 
-package main
+package breadwall
 
 import "github.com/Monke457/led/internal/display"
 

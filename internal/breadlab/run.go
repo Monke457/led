@@ -1,0 +1,53 @@
+// Package breadlab coordinates the applications that are enabled for a process.
+// The individual command launchers use the same coordinator as cmd/breadlab.
+package breadlab
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/Monke457/led/internal/breadwall"
+	"github.com/Monke457/led/internal/server"
+)
+
+const (
+	DefaultLEDAddr     = "0.0.0.0:8080"
+	DefaultCritterAddr = "0.0.0.0:8090"
+)
+
+// Empty addresses disable that application entirely.
+type Config struct {
+	LEDAddr     string
+	CritterAddr string
+	CritterDB   string
+}
+
+func Run(ctx context.Context, cfg Config) error {
+	if cfg.LEDAddr == "" && cfg.CritterAddr == "" {
+		return errors.New("enable at least one application")
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var services server.Config
+	if cfg.LEDAddr != "" {
+		wall, err := breadwall.Open()
+		if err != nil {
+			return fmt.Errorf("initialize Breadwall display: %w", err)
+		}
+		done := make(chan struct{})
+		go func() { defer close(done); wall.Run(runCtx) }()
+		defer func() { cancel(); <-done; wall.Close() }()
+		services.Breadwall = &server.BreadwallConfig{
+			Addr: cfg.LEDAddr, Controller: wall.Controller, Snapshot: wall.Snapshot,
+		}
+	}
+	if cfg.CritterAddr != "" {
+		db := cfg.CritterDB
+		if db == "" {
+			db = server.DefaultCritterDB()
+		}
+		services.Critter = &server.CritterConfig{Addr: cfg.CritterAddr, DBPath: db}
+	}
+	return server.Run(runCtx, services)
+}

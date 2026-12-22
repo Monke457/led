@@ -13,15 +13,17 @@ and eventually experimenting with other generative effects and sensors.
 - 1024 × WS2812B LEDs
 - 32×32 matrix
 
-## Critter Chaos (arcade + creature collection)
+## Breadlab development entry point
 
-The game is independent of the physical LED matrix but is part of the same
-Go module, server package, authentication and embedded web assets.
+Breadlab coordinates the sibling Breadwall and Critter Chaos applications.
+Both share the existing Go module, web server package, authentication and assets.
+
+Critter Chaos remains independent of the physical LED matrix.
 
 On the `critter-chaos` branch, run this from the repository root:
 
 ```sh
-go run ./cmd/led
+go run ./cmd/breadlab
 ```
 
 The default virtual display works on a laptop without LED hardware. One process
@@ -36,17 +38,22 @@ Breadwall credentials set, set them in the shell before starting the program.
 Keep the service on a trusted LAN; Basic Auth over plain HTTP is not encrypted.
 Use the existing HTTPS setup if exposing either listener outside that network.
 
-For game-only development, the optional launcher uses the **same** server package,
-without starting the LED controller:
+Individual launchers use the **same** infrastructure, but start only their own application:
 
 ```sh
-go run ./cmd/critter -addr 0.0.0.0:8090
+go run ./cmd/led                        # Breadwall only
+go run ./cmd/critter -addr 0.0.0.0:8090  # Critter Chaos only
 ```
 
-Do not run that launcher and the combined process simultaneously against the
-same port/save. You can disable Critter Chaos on the combined process with
-`-critter-addr=""`, override addresses with `-addr` and `-critter-addr`, and
-override the save with `-critter-db` (or `-db` for the game-only launcher).
+Do not run the same application twice against the same port/save. Breadlab
+accepts `-led-addr`, `-critter-addr` and `-critter-db`; set either address to
+an empty string to disable that application. The standalone commands accept
+`-addr` and Critter Chaos also accepts `-db`.
+
+For the Pi deployment, `cmd/led` remains LED-only. Its existing `-tags rpi`
+build uses the physical display; without the tag, Breadlab and Breadwall use
+a virtual display. `cmd/critter` and a Breadlab run with LED disabled never
+open the display.
 
 SQLite uses the existing Go version and the CGO sqlite3 driver; ensure a C
 compiler is available. The save defaults to `critter.db` in the repository
@@ -56,15 +63,18 @@ up the database with the server stopped.
 
 ### Layout
 
-- `cmd/led`: combined two-listener launcher, including virtual/physical display
-- `cmd/critter`: optional game-only launcher
+- `cmd/breadlab`: central two-application development launcher
+- `cmd/led`: standalone Breadwall launcher (virtual/physical display)
+- `cmd/critter`: standalone Critter Chaos launcher
+- `internal/breadlab`: shared application lifecycle coordinator
+- `internal/breadwall`: display and LED controller lifecycle
 - `internal/server`: shared HTTP startup, authentication, routing and game handlers
 - `internal/critter`: SQLite persistence and game progression
 - `web/templates/critter*.html`: game templates
 - `web/static/critter/`: original pixel-art game assets, CSS and JavaScript
 - `web/static/htmx.min.js`: the same bundled HTMX used by Breadwall
 
-### Gameplay and tests
+## Critter Chaos gameplay and tests
 
 Play Cloud Hopper, Snack Stack, Mochi Merge, Tangle Trouble and Bleep Bloops.
 Earn Starbits, hatch eggs (80 Starbits; every tenth guarantees Rare or better),

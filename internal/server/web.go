@@ -113,38 +113,53 @@ func serve(ctx context.Context, configs ...listenerConfig) error {
 	return result
 }
 
-// Run serves Breadwall and Critter Chaos from one process on separate ports.
-// An empty critterAddr disables the optional game listener.
-func Run(ctx context.Context, addr, critterAddr, dbPath string, c *controller.Controller, snapshot func() [display.Width * display.Height]display.Pixel) error {
+// BreadwallConfig is the HTTP attachment for an initialized LED service.
+type BreadwallConfig struct {
+	Addr       string
+	Controller *controller.Controller
+	Snapshot   func() [display.Width * display.Height]display.Pixel
+}
+
+// CritterConfig is the HTTP attachment for a game service.
+type CritterConfig struct {
+	Addr   string
+	DBPath string
+}
+
+// Config selects the independent listeners. Neither service is mandatory.
+type Config struct {
+	Breadwall *BreadwallConfig
+	Critter   *CritterConfig
+}
+
+// Run hosts the selected applications using a single shared webApp. It does
+// not initialize LED hardware or choose which applications are enabled.
+func Run(ctx context.Context, cfg Config) error {
+	if cfg.Breadwall == nil && cfg.Critter == nil {
+		return errors.New("no web services configured")
+	}
 	app, err := newWebApp()
 	if err != nil {
 		return err
 	}
-	configs := []listenerConfig{{addr, app.breadwallMux(c, snapshot)}}
-	if critterAddr != "" {
-		store, err := critter.Open(dbPath)
+	var listeners []listenerConfig
+	if wall := cfg.Breadwall; wall != nil {
+		if wall.Addr == "" || wall.Controller == nil || wall.Snapshot == nil {
+			return errors.New("invalid Breadwall configuration")
+		}
+		listeners = append(listeners, listenerConfig{wall.Addr, app.breadwallMux(wall.Controller, wall.Snapshot)})
+	}
+	if game := cfg.Critter; game != nil {
+		if game.Addr == "" || game.DBPath == "" {
+			return errors.New("invalid Critter Chaos configuration")
+		}
+		store, err := critter.Open(game.DBPath)
 		if err != nil {
 			return fmt.Errorf("open Critter Chaos save: %w", err)
 		}
 		defer store.Close()
-		log.Printf("Critter Chaos SQLite save: %s", dbPath)
-		configs = append(configs, listenerConfig{critterAddr, app.critterMux(store)})
+		log.Printf("Critter Chaos SQLite save: %s", game.DBPath)
+		listeners = append(listeners, listenerConfig{game.Addr, app.critterMux(store)})
 	}
-	return serve(ctx, configs...)
-}
-
-// RunCritter is a lightweight launcher for laptop play when the LED controller
-// is not wanted. It uses precisely the same server package, routes and auth.
-func RunCritter(ctx context.Context, addr, dbPath string) error {
-	app, err := newWebApp()
-	if err != nil {
-		return err
-	}
-	store, err := critter.Open(dbPath)
-	if err != nil {
-		return err
-	}
-	defer store.Close()
-	log.Printf("Critter Chaos SQLite save: %s", dbPath)
-	return serve(ctx, listenerConfig{addr, app.critterMux(store)})
+	return serve(ctx, listeners...)
 }
