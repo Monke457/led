@@ -1,0 +1,4 @@
+/critter
+/critter.db*
+/*.db*
+/bin/
