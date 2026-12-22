@@ -11,16 +11,16 @@ import (
 )
 
 type PageData struct {
-	Powered bool
-	Mode string
+	Powered    bool
+	Mode       string
 	AppVersion string
-	Modes []string
+	Modes      []string
 }
 
 func getPageData(c *controller.Controller) PageData {
 	fileVersion, err := GetDeployedVersion()
 
-	if err != nil || len(fileVersion) == 0{
+	if err != nil || len(fileVersion) == 0 {
 		fileVersion = "Unknown"
 
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -29,62 +29,61 @@ func getPageData(c *controller.Controller) PageData {
 	}
 
 	return PageData{
-		Powered: c.IsPowered(),
-		Mode: c.GetMode(),
+		Powered:    c.IsPowered(),
+		Mode:       c.GetMode(),
 		AppVersion: fileVersion,
-		Modes: []string{"life", "rainbow", "test", "talsee", "talsee-icon", "breadtris"},
+		Modes:      []string{"life", "rainbow", "test", "talsee", "talsee-icon", "breadtris"},
 	}
 }
 
 func powerHandler(templates *template.Template, c *controller.Controller) http.HandlerFunc {
 
-    return func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
 
 		if !requireAdmin(w, r) {
 			return
 		}
 
-        state := r.PathValue("state")
+		state := r.PathValue("state")
 
-        if state != "on" && state != "off" {
-            http.Error(w, "Invalid power state", http.StatusBadRequest)
-            return
-        }
+		if state != "on" && state != "off" {
+			http.Error(w, "Invalid power state", http.StatusBadRequest)
+			return
+		}
 
-        if err := c.SetPower(state == "on"); err != nil {
-            http.Error(w, err.Error(), http.StatusInternalServerError)
-            return
-        }
+		if err := c.SetPower(state == "on"); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
 
-        if err := templates.ExecuteTemplate(w, "power", getPageData(c)); err != nil {
-            http.Error(w, err.Error(), http.StatusInternalServerError)
-        }
-    }
+		if err := templates.ExecuteTemplate(w, "power", getPageData(c)); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	}
 }
 
 func modeHandler(templates *template.Template, c *controller.Controller) http.HandlerFunc {
 
-    return func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
 
 		if !requireAdmin(w, r) {
 			return
 		}
 
-        mode := r.FormValue("mode")
+		mode := r.FormValue("mode")
 
 		if mode != "life" && mode != "rainbow" && mode != "test" && mode != "talsee" && mode != "talsee-icon" && mode != "breadtris" {
-            http.Error(w, "Invalid mode", http.StatusBadRequest)
-            return
-        }
+			http.Error(w, "Invalid mode", http.StatusBadRequest)
+			return
+		}
 
-        if err := c.SetMode(mode); err != nil {
-            http.Error(w, err.Error(), http.StatusInternalServerError)
-            return
-        }
+		if err := c.SetMode(mode); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
 
-        if err := templates.ExecuteTemplate(w, "modes", getPageData(c)); err != nil {
-            http.Error(w, err.Error(), http.StatusInternalServerError)
-        }
-    }
+		if err := templates.ExecuteTemplate(w, "modes", getPageData(c)); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	}
 }
-

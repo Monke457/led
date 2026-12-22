@@ -33,6 +33,9 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 
 	mux := http.NewServeMux()
 
+	lobby := &Lobby{}
+	registerLobbyRoutes(mux, templates, lobby)
+
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		switch getRole(r) {
 		case RoleAdmin:
@@ -58,7 +61,6 @@ func Run(addr string, c *controller.Controller, snapshot func() [display.Width *
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 	})
-
 
 	mux.HandleFunc("GET /games", func(w http.ResponseWriter, r *http.Request) {
 		if !requireAuth(w, r) {
