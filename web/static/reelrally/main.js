@@ -6,8 +6,7 @@ const relay = location.search.includes("relay"),
     ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Slash", "Period"],
     ["KeyI", "KeyK", "KeyJ", "KeyL", "KeyU", "KeyO"],
   ];
-let audio,
-  remote = [0, 0, 0],
+let remote = [0, 0, 0],
   heard = -1000,
   buttons = [],
   pads = [],
@@ -20,26 +19,6 @@ let audio,
   stamp = 0,
   acc = 0,
   sound = true;
-function unlock() {
-  try {
-    if (!audio)
-      audio = new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume();
-  } catch {}
-}
-function beep(hz, d) {
-  if (!audio || !sound) return;
-  let o = audio.createOscillator(),
-    g = audio.createGain();
-  o.type = "triangle";
-  o.frequency.value = hz;
-  o.connect(g);
-  g.connect(audio.destination);
-  g.gain.value = 0.09;
-  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + d);
-  o.start();
-  o.stop(audio.currentTime + d);
-}
 if (relay) mode = "test";
 else if (location.protocol.startsWith("http") && window.EventSource) {
   let stream = new EventSource("pads");
@@ -164,14 +143,17 @@ function back() {
   }
 }
 onkeydown = (e) => {
-  unlock();
+  if (!e.repeat && e.code !== "KeyM") unlock();
   if (e.code !== "F11" && !e.ctrlKey && !e.metaKey) e.preventDefault();
   keys[e.code] = 1;
   if (e.repeat) return;
   taps[e.code] = 1;
   if (e.code === "KeyT" && !relay && mode !== "race")
     mode = mode === "test" ? "menu" : "test";
-  if (e.code === "KeyM") sound = !sound;
+  if (e.code === "KeyM") {
+    sound = !ready();
+    if (sound) unlock();
+  }
   if (e.code === "KeyR" && !relay && (mode === "results" || paused)) {
     paused = false;
     begin();
@@ -186,6 +168,7 @@ onblur = () => {
   for (let k in keys) keys[k] = 0;
 };
 screenCanvas.onclick = (e) => {
+  let hadAudio = ready();
   unlock();
   let r = screenCanvas.getBoundingClientRect(),
     x = ((e.clientX - r.left) * 1280) / r.width,
@@ -193,6 +176,7 @@ screenCanvas.onclick = (e) => {
   let b = buttons.find(
     (b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h,
   );
+  if (b && !hadAudio && sound && b.audioButton) return;
   if (b) b.fn();
   else if (mode === "race") paused = !paused;
 };
@@ -212,7 +196,7 @@ const poster = layer(1280, 720, () => {
   panel(23, 23, 1234, 674, 20, null, ink, 2);
   for (let i of [0, 1]) {
     check(42 + i * 982, 42, 18, 12);
-    check(42 + i * 982, 654, 18, 12);
+    if (!i) check(42 + i * 982, 654, 18, 12);
   }
 });
 function title() {
@@ -371,6 +355,7 @@ function frame(ms) {
         if (hit & 48) track(hit & 16 ? -1 : 1);
       }
     });
+  if (vals.some((v, i) => v & ~prev[i]) && !ready()) unlock();
   prev = vals;
   if (mode === "race" && !paused) {
     pending = pending.map((n, i) => n | vals[i]);
@@ -412,6 +397,24 @@ function frame(ms) {
       button(512, 586, 235, 61, "Rematch   R", begin);
       button(772, 586, 254, 61, "Next race   +", select, red);
     }
+  }
+  mixer();
+  if (!relay && (mode === "menu" || paused)) {
+    let label = !sound ? "Sound off" : ready() ? "Sound on" : "Enable sound";
+    button(
+      1031,
+      paused ? 486 : 646,
+      201,
+      36,
+      label + "  [M]",
+      () => {
+        sound = !sound;
+        if (sound) unlock();
+      },
+      gold,
+      19,
+    );
+    buttons[buttons.length - 1].audioButton = true;
   }
   c.drawImage(grain, 0, 0);
   requestAnimationFrame(frame);

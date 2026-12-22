@@ -57,5 +57,35 @@ with sync_playwright() as pw:
         navigator.getGamepads=()=>[7,6,0].map(n=>({id:"mock",axes:[0,0],buttons:Array.from({length:16},(_,i)=>({pressed:n===i,value:n===i?1:0}))}))
         heard=-1000;return read(performance.now()).join()==="1,2,16"
     }""")
+    assert p.evaluate("""()=>{
+        let v=0
+        for(let i=0;i<400;i++)v=speed(v,1,true,0,1/120)
+        let coast=speed(v,1,false,0,1/120)
+        if(v>716||v<715||v-coast>3)return false
+        for(let i=0;i<120;i++)coast=speed(coast,1,false,0,1/120)
+        return coast>530 && coast<560 && speed(440,1,0,0,.01)-440<speed(0,1,0,0,.01)
+    }""")
+    assert p.evaluate("""()=>{
+        map=4;begin();clock=1;let p=racers[0],seen=false
+        for(let i=0;i<550;i++){
+            step(1/120,[1,0,0])
+            if(p.loop && Math.cos(pose(p)[2])<-.97)seen=true
+        }
+        return seen&&!p.loop&&p.x>loops[0].x+loops[0].span
+    }""")
+    assert p.evaluate("""()=>{
+        map=3;begin();clock=1;let p=racers[0],lift=bridges.find(b=>b.kind==='lift')
+        p.bridge=lift;p.x=lift.a+100;p.y=lift.y
+        for(let i=0;i<60;i++)step(1/120,[0,0,0])
+        return p.y===lift.y && Math.abs(lift.y-lift.base)>1
+    }""")
+    # Measure the music bus separately from the engines and effects.
+    p.mouse.click(5,5)
+    p.wait_for_function("ready()", timeout=3000)
+    for i in range(5):
+        p.evaluate("""i=>{map=i;begin();clock=1;paused=false;mixer()
+            window.meter=audio.createAnalyser();band.connect(meter)}""",i)
+        p.wait_for_function("""()=>{let data=new Float32Array(meter.fftSize)
+            meter.getFloatTimeDomainData(data);return data.some(x=>Math.abs(x)>.003)}""",timeout=3000)
     assert not errors, errors
-    print("Relay, races, flip, stomp and shortcut passed.")
+    print("Relay, races, stunts, recovery, pad mapping, speed, loop, lift and five scores passed.")

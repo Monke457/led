@@ -32,19 +32,23 @@ The combined launcher also includes Reel Rally on 8091 by default. To disable it
 
 On a Swiss keyboard P2 uses the physical US slash position beside right Shift. Keyboard rollover may limit simultaneous presses. Pad labels assume standard browser mapping. Triggers behave digitally.
 
-Tilt picks a vehicle, jump and item cycle courses. Start (+ or Enter) races, pauses, resumes or advances to the next course. Back (− or Esc) pauses and returns to the garage on a second press. R restarts from pause or results. T opens diagnostics in the garage. M toggles effects. A click or keypress may be needed for sound. Starting positions rotate after a race. Finish within 25 seconds of the winner and within 150 seconds overall.
+Tilt picks a vehicle, jump and item cycle courses. Start (+ or Enter) races, pauses, resumes or advances to the next course. Back (− or Esc) pauses and returns to the garage on a second press. R restarts from pause or results. T opens diagnostics in the garage. M toggles all sound. Use Enable sound on the display device if the browser blocks audio from gamepad input. Each course has an original Web Audio score. The relay stays silent. Starting positions rotate after a race. Finish within 25 seconds of the winner and within 150 seconds overall.
 
 ## Tricks
 
 Jump near the lip of a ramp to reach a gold express route. Watch for long gaps with JUMP signs. Hold tilt for a full rotation and release near upright to get a landing boost. A bad landing costs speed. Drop onto a rival to bounce off and stun them. Each driver can collect the same box once. Fire before the next box.
 
-* Rocket Soda gives a short sprint.
-* Pie Cannon sends a pie skimming down the track.
-* Ghost Train grants speed and invulnerability.
-* TNT leaves a trap behind you.
-* Spring Shoes give six seconds of higher jumps.
-* Pocket Tornado launches nearby opponents into the air.
-* Rubber Band pulls you towards the next rival or gives a small burst in first place.
+Blue platforms are stepping stones, red platforms move vertically and gold platforms boost you along the upper route. Stay grounded at the entrance to take a carnival loop. Once on the rail, control speed with the throttle and brake. Jump and item use resume on exit.
+
+The badge trailing your kart shows the held item. The HUD lists its action.
+
+* **Boost** gives a short sprint. Keep accelerating to ease back to cruising speed.
+* **Fire pie** shoots down the track.
+* **Shield + boost** grants speed and invulnerability.
+* **Drop TNT** leaves a trap behind you.
+* **High jump** gives six seconds of higher jumps.
+* **Launch rivals** throws nearby opponents into the air.
+* **Pull ahead** pulls you towards the next rival or gives a short boost in first place.
 
 ## Smoke test
 

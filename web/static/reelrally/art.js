@@ -351,3 +351,41 @@ function raceKart(id, t) {
     );
   c.drawImage(sprites.get(key), -61, -75);
 }
+
+function itemBadge(id, x, y, k) {
+  at(x, y, k, 0, () => {
+    oval(0, 0, 22, 22, paper, ink, 3);
+    switch (id) {
+      case 0:
+        path("M1 -17L-12 3 -2 3 -6 17 13 -5 4 -5 10 -17Z", gold, ink, 2);
+        break;
+      case 1:
+        oval(-3, 3, 13, 6, "#f1a055", ink, 2);
+        path("M-16 2Q-16 -4 -10 -4 Q-6 -12 1 -4Q9 -5 10 2Z", "white", ink, 2);
+        path("M6 -11L16 -3 7 4", null, red, 4);
+        break;
+      case 2:
+        path("M0 -16L14 -11Q14 9 0 16Q-14 9 -14 -11Z", blue);
+        star(0, -1, 0.65, gold, null);
+        break;
+      case 3:
+        line(3, -4, 8, -13);
+        star(10, -12, 0.48, gold);
+        panel(-15, -6, 30, 18, 4, red, ink, 2);
+        txt("TNT", 0, 4, 14, paper);
+        break;
+      case 4:
+        path("M-10 14L8 11 -9 6 8 2 -9 -2 7 -6", null, ink, 3);
+        path("M-10 -6L0 -16 10 -6", null, red, 5);
+        break;
+      case 5:
+        for (let j = 0; j < 4; j++)
+          oval(2 * sin(j * 2), -10 + 7 * j, 15 - j * 3, 4, blue, ink, 2);
+        break;
+      case 6:
+        path("M-14 9Q2 12 3 -5Q6 -17 14 -7Q16 3 6 3", null, ink, 5);
+        path("M-14 9Q2 12 3 -5Q6 -17 14 -7Q16 3 6 3", null, red, 2);
+        break;
+    }
+  });
+}

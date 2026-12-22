@@ -15,52 +15,21 @@ let grid = 0,
   times = [];
 const finish = 25200,
   items = [
-    "Rocket Soda",
-    "Pie Cannon",
-    "Ghost Train",
-    "TNT",
-    "Spring Shoes",
-    "Pocket Tornado",
-    "Rubber Band",
+    "Boost",
+    "Fire pie",
+    "Shield + boost",
+    "Drop TNT",
+    "High jump",
+    "Launch rivals",
+    "Pull ahead",
   ];
-function course() {
-  sky = layer(1600, 240, () => scenery(map));
-  ground = [[0, 175]];
-  gaps = [];
-  bridges = [];
-  things = [];
-  let patterns = [
-    [0, 2, 1, 0, 3, 2],
-    [1, 3, 0, 2, 1, 3],
-    [3, 0, 2, 3, 1, 0],
-    [2, 1, 3, 2, 0, 1],
-    [1, 2, 0, 3, 0, 2],
-  ];
-  for (let j = 0; j < 12; j++) {
-    let x = 550 + j * 2000,
-      h = patterns[map][j % 6],
-      k = 155 + (map === 2 ? 24 : 16) * sin(j * 3 + map);
-    ground.push(
-      [x, 175],
-      [x + 230, k],
-      [x + 450, 180],
-      [x + 650, h === 3 ? 110 : 134],
-      [x + 651, 183],
-      [x + 1110, 183],
-      [x + 1330, [150, 121, 143, 134, 114][map] + 14 * sin(j * 3)],
-      [x + 1540, 179],
-      [x + 1800, 175],
-    );
-    if (h === 0 || map === 0 || h === 3)
-      gaps.push([x + 651, x + (h === 0 && j > 0 ? 1010 : 751 + map * 6)]);
-    if (h === 2 || j === 0 || h === 3) bridges.push([x + 817, x + 1500, 81]);
-    for (let d of [55, 1580])
-      things.push({ x: x + d, type: "item", used: [0, 0, 0] });
-    things.push({ x: x + 1090 + h * 34, type: "hazard", used: [] });
-    if (h === 1) things.push({ x: x + 480, type: "hazard", used: [] });
-    things.push({ x: x + (h === 1 ? 860 : 1830), type: "boost", used: [] });
-  }
-  ground.push([finish + 2000, 175]);
+// Approach both limits continuously. Let leftover boost speed bleed off even under throttle.
+function speed(v, keys, boost, stun, dt) {
+  if (stun || keys & 2) return max(0, v - dt * (stun ? 105 : 730));
+  if (!boost && !(keys & 1)) return max(0, v - dt * 143);
+  const cap = boost ? 716 : 452;
+  if (v > cap) return cap + (v - cap) * Math.exp(-dt * 1.02);
+  return min(cap, v + dt * (boost ? 1070 : 510) * (1 - (v / cap) ** 3));
 }
 function height(x) {
   let lo = 0,
@@ -112,19 +81,30 @@ function begin() {
 function say(p, s) {
   p.msg = s;
   p.ttl = 1;
-  beep(410 + p.i * 70, 0.08);
+  if (s !== "WHAM!")
+    fx(
+      s === "FLIP!"
+        ? "flip"
+        : s === "BONK!"
+          ? "bonk"
+          : s === "SPLASH!"
+            ? "splash"
+            : s === "OOPS!"
+              ? "fall"
+              : "boost",
+    );
 }
 function turbo(p, n) {
   p.boost = max(n, p.boost);
 }
 function crash(p) {
   if (p.shield || p.stun || p.safe || p.finish) return;
-  p.stun = 0.72;
+  p.stun = 0.52;
   p.safe = 1.65;
-  p.v *= 0.23;
+  p.v *= 0.43;
   p.boost = 0;
   say(p, "WHAM!");
-  beep(105, 0.24);
+  fx("crash");
   for (let j = 0; j < 9; j++)
     puffs.push({
       x: p.x,
@@ -138,7 +118,7 @@ function use(p) {
   let n = p.item;
   if (n < 0) return;
   p.item = -1;
-  say(p, items[n]);
+  fx(["boost", "pie", "shield", "fuse", "spring", "wind", "tow"][n]);
   if (n === 0) turbo(p, 1.9);
   if (n === 1 || n === 3)
     shots.push({
@@ -155,7 +135,13 @@ function use(p) {
   if (n === 4) p.shoe = 6;
   if (n === 5)
     for (let q of racers)
-      if (q !== p && abs(q.x - p.x) < 950 && !q.shield && !q.finish) {
+      if (
+        q !== p &&
+        abs(q.x - p.x) < 950 &&
+        !q.shield &&
+        !q.finish &&
+        !q.loop
+      ) {
         q.air = true;
         q.vy = -360;
         q.v *= 0.4;
@@ -184,6 +170,7 @@ function hazardLift(o) {
       : 0;
 }
 function step(dt, inputs) {
+  moveDecks();
   let before = clock;
   clock += dt;
   if (before < 0) {
@@ -197,7 +184,7 @@ function step(dt, inputs) {
     p.last = keys;
     for (let q of ["ttl", "stun", "shield", "shoe", "safe", "boost"])
       p[q] = max(0, p[q] - dt);
-    if (press & 32 && !p.stun) use(p);
+    if (press & 32 && !p.stun && !p.loop) use(p);
     if (p.tow) {
       p.rope -= dt;
       if (p.rope <= 0 || p.tow.x <= p.x || p.stun) p.tow = null;
@@ -205,27 +192,25 @@ function step(dt, inputs) {
     }
     let old = p.x,
       y = p.y;
-    p.v = max(
-      0,
-      min(
-        p.boost ? 716 : 452,
-        p.v +
-          dt *
-            (p.stun
-              ? -180
-              : keys & 2
-                ? -730
-                : p.boost
-                  ? 980
-                  : keys & 1
-                    ? 355
-                    : -143),
-      ),
-    );
+    p.v = speed(p.v, keys, p.boost, p.stun, dt);
     p.x += p.v * dt;
-    let br = bridges.find(([a, b]) => p.x >= a && p.x <= b),
+    let br = p.bridge && p.x <= p.bridge.b ? p.bridge : null,
       g = gap(p.x),
       road = height(p.x);
+    let rail = loops.find((l) => old <= l.x && p.x >= l.x);
+    if (rail && !p.air && !p.loop) {
+      p.loop = rail;
+      fx("loop");
+    }
+    if (p.loop) {
+      if (p.x < p.loop.x + p.loop.span) {
+        p.y = 175;
+        continue;
+      }
+      p.loop = null;
+      turbo(p, 0.6);
+      fx("boost");
+    }
     if (!p.air) {
       let launch = road - y > 12 && !p.bridge;
       if ((press & 16 && !p.stun) || launch || g || (p.bridge && !br)) {
@@ -233,6 +218,7 @@ function step(dt, inputs) {
         p.bridge = false;
         p.turn = 0;
         p.a = 0;
+        if (press & 16 && !p.stun) fx(p.shoe ? "spring" : "jump");
         p.vy =
           press & 16 && !p.stun
             ? p.shoe
@@ -242,7 +228,7 @@ function step(dt, inputs) {
               ? -p.v * 0.66
               : 0;
       } else {
-        p.y = p.bridge ? br[2] : road;
+        p.y = br ? br.y : road;
         p.a = p.bridge ? 0 : Math.atan2(height(p.x + 1) - road, 1);
       }
     }
@@ -254,13 +240,14 @@ function step(dt, inputs) {
         p.a = Math.round(p.turn / tau) * tau;
       p.vy += 980 * dt;
       p.y += p.vy * dt;
-      let upper = br && y <= br[2] && p.y >= br[2],
-        land = upper ? br[2] : road;
+      let upper = landingDeck(p.x, y, p.y),
+        land = upper ? upper.y : road;
       if (p.vy > 0)
         for (let q of racers)
           if (
             q !== p &&
             !q.finish &&
+            !q.loop &&
             abs(p.x - q.x) < 50 &&
             y <= q.y - 38 &&
             p.y >= q.y - 38 &&
@@ -275,7 +262,8 @@ function step(dt, inputs) {
       if (p.vy >= 0 && (upper || (!g && y <= land + 9 && p.y >= land))) {
         p.y = land;
         p.air = false;
-        p.bridge = !!upper;
+        p.bridge = upper || null;
+        if (p.vy > 260) fx("land");
         p.vy = 0;
         if (abs(p.turn) > tau - 0.46 && cos(p.a) > 0.42) {
           turbo(p, 1.15);
@@ -283,13 +271,14 @@ function step(dt, inputs) {
         } else if (cos(p.a) < -0.35) crash(p);
         p.a = p.turn = 0;
       }
-      if (p.y > 285 || (!g && p.y > road + 16)) {
+      if ((g && p.y > 285) || (!g && p.y > road + 16)) {
         let hole = gaps
           .slice()
           .reverse()
           .find(([a]) => a <= p.x);
         p.x = hole && p.x - hole[1] < 125 ? hole[1] + 34 : p.x;
         p.y = height(p.x);
+        p.bridge = null;
         p.air = false;
         p.a = p.turn = p.vy = p.v = 0;
         p.safe = 2;
@@ -297,9 +286,9 @@ function step(dt, inputs) {
         say(p, map ? "OOPS!" : "SPLASH!");
       }
     }
-    if (p.bridge) {
+    if (p.bridge?.kind === "fast") {
+      if (!p.boost) fx("boost");
       turbo(p, 0.45);
-      if (old < br[0] + 16) say(p, "SECRET!");
     }
     for (let o of things) {
       if (
@@ -311,7 +300,7 @@ function step(dt, inputs) {
       if (o.type === "item") {
         if (p.item >= 0) continue;
         p.item = floor(Math.random() * 7);
-        say(p, items[p.item]);
+        fx("pickup");
       } else if (o.type === "boost") {
         turbo(p, 0.85);
         say(p, "ZIP!");
@@ -322,7 +311,7 @@ function step(dt, inputs) {
       p.finish = clock;
       times.push(p);
       limit = min(limit, clock + 25);
-      beep(888, 0.26);
+      fx("finish");
     }
   }
   for (let s of shots) {
@@ -333,6 +322,7 @@ function step(dt, inputs) {
       if (
         p !== s.owner &&
         !p.finish &&
+        !p.loop &&
         abs(p.x - s.x) < 38 &&
         abs(p.y - 24 - s.y) < 40
       ) {
@@ -364,7 +354,11 @@ function lane(p) {
     bg = ((floor(left * 0.22) % 1600) + 1600) % 1600;
   c.drawImage(sky, -bg, 0);
   c.drawImage(sky, 1600 - bg, 0);
-  let lift = min(118, max(0, 96 - p.y));
+  let lift = max(0, 120 - p.y) - max(0, min(p.y, height(p.x)) - 181);
+  if (p.loop) lift = 14;
+  if (p.camera === undefined) p.camera = lift;
+  p.camera += (lift - p.camera) * 0.32;
+  lift = p.camera;
   c.save();
   c.translate(-left, lift);
   let [, haze, , , dirt, deep] = palette[map];
@@ -379,7 +373,7 @@ function lane(p) {
     c.translate(x, y);
     c.transform(1, (Y - y) / (X - x), 0, 1, 0, 0);
     let w = X - x;
-    box(0, 0, w + 1, 170, deep);
+    box(0, 0, w + 1, 490, deep);
     box(0, 6, w + 1, 37, dirt);
     box(0, 0, w + 1, 7, map === 2 ? "white" : haze);
     box(0, -2, w + 1, 4, ink);
@@ -416,11 +410,8 @@ function lane(p) {
         box(b + 43, 154, 26, 9, red);
       }
     }
-  for (let [a, b, y] of bridges)
-    if (b > left && a < right) {
-      panel(a, y, b - a, 12, 5, gold);
-      for (let x = a + 17; x < b - 12; x += 59) txt("»", x, y + 2, 27);
-    }
+  drawRails(left, right);
+  for (let b of bridges) if (b.b > left && b.a < right) drawDeck(b);
   for (let o of things) {
     if (o.x < left - 50 || o.x > right + 50 || o.used[p.i]) continue;
     let x = o.x,
@@ -454,18 +445,23 @@ function lane(p) {
     }
   for (let q of [...racers.filter((r) => r !== p), p]) {
     if (q !== p && (q.finish || abs(q.x - p.x) > 1050)) continue;
-    if (q.tow) line(q.x, q.y - 22, q.tow.x, q.tow.y - 22, gold, 5);
-    if (q.boost)
-      at(q.x - 30, q.y - 16, 1, 0, () =>
-        path("M0 -10L-80 -14 -54 -4 -94 5 -4 9Z", gold, red),
-      );
-    if (q.shield) oval(q.x, q.y - 32, 55, 52, "#fff2", gold, 5);
+    let [x, y, angle] = pose(q);
+    // Keep the axle on the inside of the rail, even at the top of a loop.
+    if (q.loop) {
+      x += 31 * sin(angle);
+      y += 31 * (1 - cos(angle));
+    }
+    if (q.tow) line(x, y - 22, q.tow.x, q.tow.y - 22, gold, 5);
+    if (q.shield) oval(x, y - 32, 55, 52, "#fff2", gold, 5);
     if (q.safe && sin(clock * 40) > 0) c.globalAlpha = 0.56;
-    at(q.x, q.y - 31, 1, q.stun ? sin(clock * 19) * 0.38 : q.a, () =>
-      raceKart(q.id, clock + q.x / 47),
-    );
+    at(x, y - 31, 1, q.stun ? sin(clock * 19) * 0.38 : angle, () => {
+      if (q.boost) path("M-30 5L-100 0 -78 11 -110 20 -28 22Z", gold, red);
+      raceKart(q.id, clock + q.x / 47);
+    });
     c.globalAlpha = 1;
-    if (q !== p) txt("P" + (q.i + 1), q.x, q.y - 93, 18, paper, ink, 4);
+    if (q !== p) txt("P" + (q.i + 1), x, y - 93, 18, paper, ink, 4);
+    else if (q.item >= 0)
+      itemBadge(q.item, x - 73, max(32 - lift, y - 46 + 4 * sin(clock * 6)), 1);
   }
   for (let s of puffs) star(s.x, s.y, s.life * 2);
   c.restore();
@@ -476,11 +472,11 @@ function lane(p) {
   panel(16, 15, 57, 35, 10, [red, blue, green][p.i], null);
   txt("P" + (p.i + 1), 45, 33, 25, paper);
   txt(["", "1st", "2nd", "3rd"][rank], 115, 33, 28, gold);
-  panel(170, 11, 206, 40, 14, ink);
+  panel(694, 7, 206, 35, 14, ink);
   txt(
     p.item < 0 ? "No item" : items[p.item],
-    273,
-    32,
+    797,
+    25,
     22,
     p.item < 0 ? paper : gold,
   );
@@ -497,7 +493,8 @@ function lane(p) {
       2,
     );
   txt(Math.ceil(limit - max(clock, 0)) + "s", 1228, 27, 24, paper, ink);
-  if (p.ttl) txt(p.msg, 481, 69, 29, gold, ink, 6);
+  if (p.ttl && ["WHAM!", "BONK!", "FLIP!"].includes(p.msg))
+    txt(p.msg, 449, 34, 24, gold, ink, 5);
   if (clock < 0.65 || p.finish)
     txt(
       p.finish
