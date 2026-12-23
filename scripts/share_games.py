@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-GAMES = {"critter.local": 8090, "jalopy.local": 8091}
+GAMES = {"critter.local": 8090, "jalopy.local": 8091, "dungho.local": 8092}
 PRIVATE = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
 
 

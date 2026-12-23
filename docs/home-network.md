@@ -39,7 +39,7 @@ go run ./cmd/breadlab -led-addr=""
 python3 scripts/share_games.py
 ```
 
-The script advertises https://critter.local/ and https://jalopy.local/
+The script advertises https://critter.local/, https://jalopy.local/ and https://dungho.local/
 via multicast DNS and starts a foreground Caddy proxy. There are no changes
 to system DNS, system Caddy configuration or router settings. Clients must
 support mDNS and allow multicast on this network. If 443 is occupied or
@@ -67,19 +67,20 @@ cannot trust this root or resolve .local, use the TV setup above.
 - Caddy checks the direct peer. Keep the Go defaults and do not put a
   tunnel or another proxy in front of this setup. The TV option exposes
   only the race. The HTTPS option includes [Critter profiles](critter-profiles.md).
-- Verify both games open without a login and /admin returns 404.
-  In HTTPS mode the raw laptop IP on ports 8090 and 8091 should be
+- Verify all three games open without a login and /admin returns 404.
+  In HTTPS mode the raw laptop IP on ports 8090, 8091 and 8092 should be
   unreachable from another device. The Pi LED login should be unchanged.
 
 ## Optional permanent DNS
 
 For clients without mDNS, reserve the laptop's IPv4 address in the router.
-If it supports local DNS records, point critter.home.arpa and jalopy.home.arpa
+If it supports local DNS records, point critter.home.arpa, jalopy.home.arpa and dungho.home.arpa
 at that address. Otherwise use a LAN resolver advertised via DHCP. Example
 dnsmasq records on an existing resolver follow.
 
 ```ini
 host-record=critter.home.arpa,192.168.1.50
+host-record=dungho.home.arpa,192.168.1.50
 host-record=jalopy.home.arpa,192.168.1.50
 ```
 

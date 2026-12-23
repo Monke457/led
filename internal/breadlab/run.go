@@ -14,19 +14,22 @@ import (
 const (
 	DefaultLEDAddr     = "0.0.0.0:8080"
 	DefaultCritterAddr = "127.0.0.1:8090"
+	DefaultDungAddr    = "127.0.0.1:8092"
+	DefaultDungDB      = "dungho.db"
 	DefaultRallyAddr   = "127.0.0.1:8091"
 )
 
 // Empty addresses disable that application entirely.
 type Config struct {
-	LEDAddr     string
-	CritterAddr string
-	CritterDB   string
-	RallyAddr   string
+	LEDAddr          string
+	CritterAddr      string
+	CritterDB        string
+	RallyAddr        string
+	DungAddr, DungDB string
 }
 
 func Run(ctx context.Context, cfg Config) error {
-	if cfg.LEDAddr == "" && cfg.CritterAddr == "" && cfg.RallyAddr == "" {
+	if cfg.LEDAddr == "" && cfg.CritterAddr == "" && cfg.RallyAddr == "" && cfg.DungAddr == "" {
 		return errors.New("enable at least one application")
 	}
 	runCtx, cancel := context.WithCancel(ctx)
@@ -53,6 +56,12 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	if cfg.RallyAddr != "" {
 		services.Rally = &server.RallyConfig{Addr: cfg.RallyAddr}
+	}
+	if cfg.DungAddr != "" {
+		if cfg.DungDB == "" {
+			cfg.DungDB = DefaultDungDB
+		}
+		services.Dung = &server.DungConfig{Addr: cfg.DungAddr, DBPath: cfg.DungDB}
 	}
 	return server.Run(runCtx, services)
 }

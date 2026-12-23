@@ -19,3 +19,7 @@ critter.home.arpa {
 jalopy.home.arpa {
 	import home 8091
 }
+
+dungho.home.arpa {
+	import home 8092
+}

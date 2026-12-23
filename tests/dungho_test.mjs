@@ -1,0 +1,123 @@
+// Run with Node 22.12+ from the repository root.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as G from '../web/static/dungho/sim.js'
+
+const off = { on: false, x: 0, y: 0, speed: 0 }
+function play() {
+  const s = G.fresh()
+  s.phase = 'live'
+  return s
+}
+function tick(s, seconds, nozzle = off) {
+  for (let i = 0; i < seconds * 60; i++) G.step(s, 1 / 60, nozzle)
+}
+
+test('catalogues, rarity counts and vacuum progression', () => {
+  assert.equal(G.flies.length, 10)
+  assert.equal(G.breeds.length, 30)
+  for (let tier = 0; tier < 6; tier++) assert.equal(G.breeds.filter((b) => b.tier === tier).length, 5)
+  assert.equal(G.vacs.length, 20)
+  const s = play()
+  s.phase = 'shop'
+  for (const v of G.vacs.slice(1)) {
+    const before = G.stats(s)
+    s.coins = v.price - 1
+    G.buyVac(s)
+    assert.equal(s.vac, v.id - 1)
+    s.coins++
+    G.buyVac(s)
+    assert.equal(s.coins, 0)
+    assert.ok(G.stats(s).power > before.power && G.stats(s).reach > before.reach)
+  }
+  assert.equal(G.stats(s).slots, Infinity)
+})
+test('a noisy approach scares a fly, a steady hold earns Buzzbucks', () => {
+  const s = play(),
+    b = s.bugs[0]
+  const aim = { x: b.x - 100, y: b.y, on: true, speed: 800 }
+  G.step(s, 1 / 60, aim)
+  assert.ok(b.fear > 0)
+  const still = play()
+  tick(still, 0.5, { x: 192, y: 215, on: true, speed: 0 })
+  assert.equal(still.meta.buzz, 2)
+  assert.equal(still.catch, 1)
+})
+test('manure has a cost, milk pays only on clearing the day', () => {
+  const s = play(),
+    a = G.stats(s)
+  s.herd.push(1)
+  const bigger = G.stats(s)
+  assert.ok(bigger.dirt > a.dirt && bigger.rate > a.rate)
+  tick(s, 5)
+  assert.equal(s.coins, 0)
+  assert.ok(s.bank > 0 && s.piles > 1)
+  const dirty = G.stats(s).spawn
+  G.scoop(s)
+  assert.ok(G.stats(s).spawn < dirty)
+  s.time = 0
+  tick(s, 1)
+  assert.equal(s.phase, 'live')
+  s.bugs = []
+  tick(s, 0.1)
+  assert.equal(s.coins, Math.floor(s.bank + 1e-6))
+  assert.equal(s.phase, 'shop')
+})
+test('swarm grace permits recovery, then a wipeout resets only the run', () => {
+  const s = play()
+  s.meta.buzz = 30
+  s.meta.best = 16
+  s.vac = 4
+  s.coins = 100
+  tick(s, 21)
+  assert.ok(s.panic > 0 && s.phase === 'live')
+  s.bugs.length = 11
+  tick(s, 0.1)
+  assert.equal(s.panic, 0)
+  tick(s, 40)
+  assert.equal(s.phase, 'dead')
+  G.buySkill(s, 0)
+  const next = G.fresh(s.meta)
+  assert.equal(next.vac, 0)
+  assert.equal(next.coins, 0)
+  assert.equal(next.meta.best, 16)
+  assert.equal(next.meta.buzz, 5)
+  assert.equal(G.stats(next).zap, 1)
+})
+test('zapped flies wait on the floor and pay only when collected', () => {
+  const s = play()
+  s.meta.skills[0] = 1
+  s.time = 0
+  s.bugs.length = 1
+  tick(s, 5)
+  assert.ok(s.bugs[0].dead)
+  assert.equal(s.phase, 'live')
+  assert.equal(s.meta.buzz, 0)
+  assert.equal(s.bugs[0].y, 540)
+  G.step(s, 1 / 60, { ...off, x: s.bugs[0].x, y: 540, on: true })
+  assert.equal(s.meta.buzz, 2)
+  assert.equal(s.phase, 'shop')
+})
+test('draw costs once, respects unlocks, survives reload and can replace a full stall', () => {
+  let s = play()
+  s.phase = 'shop'
+  s.coins = 1000
+  G.draw(s)
+  G.draw(s)
+  G.nextDay(s)
+  assert.equal(s.coins, 955)
+  assert.equal(s.day, 1)
+  assert.equal(new Set(s.offer).size, 3)
+  assert.ok(s.offer.every((i) => G.breeds[i].day <= 1))
+  s = JSON.parse(JSON.stringify(s))
+  s.herd = [0, 1, 5, 6, 10, 11]
+  const chosen = s.offer[0]
+  G.adopt(s, chosen)
+  assert.ok(s.offer)
+  G.adopt(s, chosen, 1)
+  assert.equal(s.herd.length, 6)
+  assert.equal(s.herd[1], chosen)
+  G.nextDay(s)
+  assert.equal(s.meta.best, 2)
+  assert.ok(s.bugs.some((b) => b.id === 9))
+})

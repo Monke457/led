@@ -19,6 +19,8 @@ func main() {
 	flag.StringVar(&cfg.CritterAddr, "critter-addr", breadlab.DefaultCritterAddr, "Critter Chaos listen address (empty disables)")
 	flag.StringVar(&cfg.CritterDB, "critter-db", server.DefaultCritterDB(), "Critter Chaos SQLite save path")
 	flag.StringVar(&cfg.RallyAddr, "rally-addr", breadlab.DefaultRallyAddr, "Sloppy Jalopy listen address (empty disables)")
+	flag.StringVar(&cfg.DungAddr, "dungho-addr", breadlab.DefaultDungAddr, "Dung Ho! listen address (empty disables)")
+	flag.StringVar(&cfg.DungDB, "dungho-db", breadlab.DefaultDungDB, "Dung Ho! SQLite save path")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#174448" />
+    <title>Dung Ho! · Breadlab</title>
+    <link rel="icon" href="/static/dungho/fly.svg" />
+    <link rel="preload" href="/static/dungho/LilitaOne.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="stylesheet" href="/static/dungho/game.css" />
+    <script type="module" src="/static/dungho/game.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1><span>DUNG</span> HO!<i id="mascot"></i></h1>
+        <div id="day"><i data-icon="sun"></i><b id="dayNo">Day 1</b><span id="clock">0:32</span></div>
+        <div class="wallet" title="Coins for this run"><i data-icon="coin"></i><b id="coins">0</b></div>
+        <div class="wallet" title="Permanent Buzzbucks"><i data-icon="buzz"></i><b id="buzz">0</b></div>
+        <nav>
+          <button id="guide" aria-label="Field guide" title="Field guide" data-icon="book"></button>
+          <button id="audio" aria-label="Mute audio" data-icon="sound"></button>
+          <button id="pause" aria-label="Pause" data-icon="pause" disabled></button>
+        </nav>
+      </header>
+      <div class="boards">
+        <section id="room">
+          <div class="scene">
+            <h2>Living room</h2>
+            <canvas id="canvas" width="900" height="600" aria-label="Hold and glide to vacuum flies"></canvas>
+            <div id="alarm" aria-live="polite"></div>
+            <div id="zapper" hidden><i data-icon="zap"></i></div>
+            <div id="start">
+              <button id="go" class="green" disabled><i data-icon="play"></i><span>Start day 1</span></button>
+            </div>
+          </div>
+          <footer>
+            <div class="loadout">
+              <div id="vacArt"></div>
+              <div><small id="tier">Vacuum • 01</small><b id="vacName">Crumb Snatcher</b></div>
+            </div>
+            <div class="swarm">
+              <div><i id="flyIcon"></i>Swarm <b id="count"></b></div>
+              <div class="track"><div id="meter"></div></div>
+            </div>
+          </footer>
+        </section>
+        <section id="farm">
+          <div class="scene">
+            <h2>Pasture <span id="herdSize"></span></h2>
+            <div id="cows"></div>
+            <div id="poop"></div>
+            <div id="income"><i data-icon="coin"></i><span id="rate"></span></div>
+          </div>
+          <footer>
+            <div id="milk">
+              <small>Milk money</small>
+              <div><i data-icon="coin"></i><b id="bank"></b></div>
+            </div>
+            <button id="scoop" class="yellow">
+              <i data-icon="shovel"></i>Scoop <span id="dung">1</span>
+            </button>
+          </footer>
+        </section>
+      </div>
+      <div id="hint">Hold &amp; glide slowly to catch flies. Scoop manure to slow the swarm.</div>
+    </main>
+    <dialog aria-labelledby="heading"><div id="sheet"></div></dialog>
+    <noscript>Dung Ho! needs JavaScript to run.</noscript>
+  </body>
+</html>

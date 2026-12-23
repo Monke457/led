@@ -15,15 +15,15 @@ and eventually experimenting with other generative effects and sensors.
 
 ## Breadlab development entry point
 
-Breadlab coordinates the sibling Breadwall, Critter Chaos and Sloppy Jalopy applications.
-All three share the existing Go module, web server package and assets.
+Breadlab coordinates the sibling Breadwall, Critter Chaos, Sloppy Jalopy and Dung Ho! applications.
+All four share the existing Go module, web server package and assets.
 
-Critter Chaos and Sloppy Jalopy remain independent of the physical LED matrix.
+All three games remain independent of the physical LED matrix.
 
 For a TV on another home network see [temporary game sharing](docs/home-network.md).
 Run `go run ./cmd/breadlab -led-addr=""` for a games-only laptop. In a second
 terminal run `python3 scripts/share_games.py --tv-only` for the race by IP,
-or `python3 scripts/share_games.py` for both games over HTTPS with mDNS.
+or `python3 scripts/share_games.py` for all three games over HTTPS with mDNS.
 
 Run this from the repository root:
 
@@ -33,10 +33,11 @@ go run ./cmd/breadlab
 
 The default virtual display works on a laptop without LED hardware. One process
 serves Breadwall at **http://localhost:8080**, Critter Chaos at
-**http://localhost:8090** and [Sloppy Jalopy](docs/reelrally.md) at **http://localhost:8091**.
+**http://localhost:8090**, [Sloppy Jalopy](docs/reelrally.md) at **http://localhost:8091**
+and [Dung Ho!](docs/dungho.md) at **http://localhost:8092**.
 
 Only Breadwall uses Basic Auth via `BREADWALL_USERNAME`, `BREADWALL_PASSWORD`
-and `BREADWALL_PLAYER_PASSWORD`. Both games allow anonymous access.
+and `BREADWALL_PLAYER_PASSWORD`. All three games allow anonymous access.
 Sloppy Jalopy shares controller input. Critter Chaos gives each browser
 a separate save. Tap the buddy portrait beside the wallet for recovery keys.
 
@@ -46,7 +47,7 @@ to obtain the original save's private key, then restart your usual launcher
 and use **Restore save**. See [profiles and recovery](docs/critter-profiles.md)
 for custom database paths and device linking.
 
-**LAN change:** The combined launcher now binds all three HTTP ports to
+**LAN change:** The combined launcher now binds all four HTTP ports to
 127.0.0.1 by default. Use [local HTTPS and DNS](docs/home-network.md)
 for access from other devices. Explicit address flags override this protection.
 The standalone Pi launcher (`cmd/led`) still listens on all interfaces by default.
@@ -58,29 +59,33 @@ Individual launchers use the **same** infrastructure, but start only their own a
 go run ./cmd/led                        # Breadwall only
 go run ./cmd/critter  # Critter Chaos only
 go run ./cmd/reelrally  # Sloppy Jalopy only
+go run ./cmd/dungho     # Dung Ho! only
 ```
 
 Do not run the same application twice against the same port/save. Breadlab
-accepts `-led-addr`, `-critter-addr`, `-rally-addr` and `-critter-db`. Set any address to
+accepts `-led-addr`, `-critter-addr`, `-rally-addr`, `-dungho-addr`,
+`-critter-db` and `-dungho-db`. Set any address to
 an empty string to disable that application. The standalone commands accept
-`-addr` and Critter Chaos also accepts `-db`.
+`-addr`. Critter Chaos and Dung Ho! also accept `-db`.
 
 For the Pi deployment, `cmd/led` remains LED-only. Its existing `-tags rpi`
 build uses the physical display; without the tag, Breadlab and Breadwall use
-a virtual display. `cmd/critter`, `cmd/reelrally` and a Breadlab run with LED disabled never
+a virtual display. `cmd/critter`, `cmd/reelrally`, `cmd/dungho` and a Breadlab run with LED disabled never
 open the display.
 
 SQLite uses the existing Go version and the CGO sqlite3 driver; ensure a C
-compiler is available. The save defaults to `critter.db` in the repository
+compiler is available. The Critter save defaults to `critter.db` in the repository
 root, or to the old `critter-chaos/critter.db` if that file exists and the
 new path does not. Profiles and sessions use the same database. Back up the
 database with the server stopped.
 
 ### Layout
 
-- `cmd/breadlab`: central three-application development launcher
+- `cmd/breadlab`: central four-application development launcher
 - `cmd/led`: standalone Breadwall launcher (virtual/physical display)
 - `cmd/critter`: standalone Critter Chaos launcher
+- `cmd/reelrally`: standalone Sloppy Jalopy launcher
+- `cmd/dungho`: standalone Dung Ho! launcher with a separate `dungho.db` save
 - `internal/breadlab`: shared application lifecycle coordinator
 - `internal/breadwall`: display and LED controller lifecycle
 - `internal/server`: shared HTTP startup, authentication, routing and game handlers

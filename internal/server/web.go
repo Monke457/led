@@ -127,12 +127,13 @@ type Config struct {
 	Breadwall *BreadwallConfig
 	Critter   *CritterConfig
 	Rally     *RallyConfig
+	Dung      *DungConfig
 }
 
 // Run hosts the selected applications using a single shared webApp. It does
 // not initialize LED hardware or choose which applications are enabled.
 func Run(ctx context.Context, cfg Config) error {
-	if cfg.Breadwall == nil && cfg.Critter == nil && cfg.Rally == nil {
+	if cfg.Breadwall == nil && cfg.Critter == nil && cfg.Rally == nil && cfg.Dung == nil {
 		return errors.New("no web services configured")
 	}
 	app, err := newWebApp()
@@ -163,6 +164,17 @@ func Run(ctx context.Context, cfg Config) error {
 			return errors.New("invalid Sloppy Jalopy configuration")
 		}
 		listeners = append(listeners, listenerConfig{race.Addr, app.rallyMux()})
+	}
+	if game := cfg.Dung; game != nil {
+		if game.Addr == "" || game.DBPath == "" {
+			return errors.New("invalid Dung Ho configuration")
+		}
+		db, err := openFarm(game.DBPath)
+		if err != nil {
+			return fmt.Errorf("open Dung Ho save: %w", err)
+		}
+		defer db.Close()
+		listeners = append(listeners, listenerConfig{game.Addr, app.dungMux(db)})
 	}
 	return serve(ctx, listeners...)
 }

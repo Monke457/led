@@ -28,10 +28,14 @@ func TestNoApplications(t *testing.T) {
 	}
 }
 func TestLifecycle(t *testing.T) {
-	for _, mode := range []string{"combined", "led", "critter", "rally"} {
+	for _, mode := range []string{"combined", "led", "critter", "rally", "dungho"} {
 		t.Run(mode, func(t *testing.T) {
 			db := filepath.Join(t.TempDir(), "save.db")
-			cfg := Config{CritterDB: db}
+			farm := filepath.Join(t.TempDir(), "farm.db")
+			cfg := Config{CritterDB: db, DungDB: farm}
+			if mode == "combined" || mode == "dungho" {
+				cfg.DungAddr = freeAddr(t)
+			}
 			if mode == "combined" || mode == "led" {
 				cfg.LEDAddr = freeAddr(t)
 			}
@@ -46,7 +50,7 @@ func TestLifecycle(t *testing.T) {
 			done := make(chan error, 1)
 			go func() { done <- Run(ctx, cfg) }()
 			client := http.Client{Timeout: 200 * time.Millisecond}
-			for _, addr := range []string{cfg.LEDAddr, cfg.CritterAddr, cfg.RallyAddr} {
+			for _, addr := range []string{cfg.LEDAddr, cfg.CritterAddr, cfg.RallyAddr, cfg.DungAddr} {
 				if addr == "" {
 					continue
 				}
@@ -71,6 +75,9 @@ func TestLifecycle(t *testing.T) {
 					time.Sleep(20 * time.Millisecond)
 				}
 			}
+			if _, err := os.Stat(farm); (cfg.DungAddr != "") != (err == nil) {
+				t.Fatalf("unexpected Dung Ho database status: %v", err)
+			}
 			if _, err := os.Stat(db); cfg.CritterAddr == "" && !os.IsNotExist(err) {
 				t.Fatalf("%s opened SQLite: %v", mode, err)
 			} else if cfg.CritterAddr != "" && err != nil {
@@ -85,7 +92,7 @@ func TestLifecycle(t *testing.T) {
 			case <-time.After(6 * time.Second):
 				t.Fatal("shutdown timed out")
 			}
-			for _, addr := range []string{cfg.LEDAddr, cfg.CritterAddr, cfg.RallyAddr} {
+			for _, addr := range []string{cfg.LEDAddr, cfg.CritterAddr, cfg.RallyAddr, cfg.DungAddr} {
 				if addr == "" {
 					continue
 				}

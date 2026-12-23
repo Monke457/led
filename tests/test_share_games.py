@@ -32,6 +32,8 @@ class SharingTests(unittest.TestCase):
             self.assertIn("not remote_ip 192.168.16.0/23", cfg)
             self.assertIn("respond @outside 403", cfg)
             self.assertIn("reverse_proxy 127.0.0.1:8091", cfg)
+            self.assertEqual("https://dungho.local:443" in cfg, not tv)
+            self.assertEqual("reverse_proxy 127.0.0.1:8092" in cfg, not tv)
             self.assertEqual("8090" in cfg, not tv)
             self.assertEqual("tls internal" in cfg, not tv)
             self.assertEqual("http://192.168.17.43:8091" in cfg, tv)
