@@ -10,19 +10,37 @@
     <link rel="stylesheet" href="/static/dungho/game.css" />
     <script type="module" src="/static/dungho/game.js"></script>
   </head>
-  <body>
+  <body class="at-home">
     <main>
       <header>
         <h1><span>DUNG</span> HO!<i id="mascot"></i></h1>
         <div id="day"><i data-icon="sun"></i><b id="dayNo">Day 1</b><span id="clock">0:32</span></div>
         <div class="wallet" title="Coins for this run"><i data-icon="coin"></i><b id="coins">0</b></div>
-        <div class="wallet" title="Permanent Buzzbucks"><i data-icon="buzz"></i><b id="buzz">0</b></div>
+        <div class="wallet" title="Squidlies">
+          <i data-icon="squid"></i><b id="squidlies">0</b><span id="unit">Squidlies</span>
+        </div>
         <nav>
           <button id="guide" aria-label="Field guide" title="Field guide" data-icon="book"></button>
           <button id="audio" aria-label="Mute audio" data-icon="sound"></button>
           <button id="pause" aria-label="Pause" data-icon="pause" disabled></button>
         </nav>
       </header>
+      <div id="home">
+        <section class="farmhouse" aria-label="Farmhouse">
+          <div id="start">
+            <button id="go" class="green" disabled><i data-icon="play"></i><span>Start run</span></button>
+          </div>
+        </section>
+        <section id="hq" aria-label="Farm headquarters">
+          <div class="row">
+            <h3>Farm HQ</h3>
+            <button data-do="history" class="logBtn">Run log <span>›</span></button>
+          </div>
+          <div id="records"></div>
+          <div id="result"></div>
+          <div id="shelves"></div>
+        </section>
+      </div>
       <div class="boards">
         <section id="room">
           <div class="scene">
@@ -30,9 +48,6 @@
             <canvas id="canvas" width="900" height="600" aria-label="Hold and glide to vacuum flies"></canvas>
             <div id="alarm" aria-live="polite"></div>
             <div id="zapper" hidden><i data-icon="zap"></i></div>
-            <div id="start">
-              <button id="go" class="green" disabled><i data-icon="play"></i><span>Start day 1</span></button>
-            </div>
           </div>
           <footer>
             <div class="loadout">

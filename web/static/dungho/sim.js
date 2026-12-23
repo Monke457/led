@@ -5,7 +5,7 @@ export const perks = {
   milk: 'Herd income +12%',
   calm: 'Fly speed −8%',
   light: 'Half manure',
-  bait: 'Buzzbucks +15%',
+  bait: 'Squidlies +15%',
   reach: 'Reach +7%',
   air: 'Swarm limit +2',
   power: 'Suction +15%',
@@ -62,15 +62,15 @@ export const breeds = [
 export const flies = [
   // name, colour, speed, resistance, payout, first day, field notes
   ['Fruit Fly', '#ffb724', 88, 0.72, 1, 1, 'Tiny. Has already found your banana.'],
-  ['Housefly', '#62566f', 65, 1, 2, 1, 'Knows where you live.'],
-  ['Bluebottle', '#2499ed', 102, 1.15, 4, 1, 'Fast with a very short temper.'],
-  ['Horsefly', '#a76436', 54, 1.9, 7, 2, 'Heavy. Hold steady for a little longer.'],
-  ['Drip Fly', '#00cfb8', 120, 1.25, 6, 3, 'Zigzags in designer shades.'],
-  ['Gym Brofly', '#e85938', 65, 2.5, 10, 5, 'Never skips wing day.'],
-  ['Ghost Gnat', '#dcf4f8', 98, 1.3, 9, 7, 'Fades in and out. Still very suckable.'],
-  ['Mechafly', '#97a4c3', 72, 3.1, 15, 9, 'Armoured and immune to scares.'],
-  ['Warp Wasp', '#be62ff', 163, 1.7, 12, 12, 'Blinks away when spooked.'],
-  ['Gilded Flyking', '#ffcd31', 44, 4.8, 45, 4, 'Rare royalty. Three herd rarities summon one every dawn.'],
+  ['Housefly', '#62566f', 65, 1, 1, 1, 'Knows where you live.'],
+  ['Bluebottle', '#2499ed', 102, 1.15, 2, 1, 'Fast with a very short temper.'],
+  ['Horsefly', '#a76436', 54, 1.9, 3, 2, 'Heavy. Hold steady for a little longer.'],
+  ['Drip Fly', '#00cfb8', 120, 1.25, 2, 3, 'Zigzags in designer shades.'],
+  ['Gym Brofly', '#e85938', 65, 2.5, 4, 5, 'Never skips wing day.'],
+  ['Ghost Gnat', '#dcf4f8', 98, 1.3, 3, 7, 'Fades in and out. Still very suckable.'],
+  ['Mechafly', '#97a4c3', 72, 3.1, 5, 9, 'Armoured and immune to scares.'],
+  ['Warp Wasp', '#be62ff', 163, 1.7, 4, 12, 'Blinks away when spooked.'],
+  ['Gilded Flyking', '#ffcd31', 44, 4.8, 12, 4, 'Rare royalty. Three herd rarities summon one every dawn.'],
 ].map(([name, colour, speed, hp, pay, day, note], id) => ({ id, name, colour, speed, hp, pay, day, note }))
 export const vacs = [
   'Crumb Snatcher',
@@ -151,22 +151,68 @@ export const skills = [
   [
     'Bug zapper',
     'Drops a stunned fly on the rug every 3 / 1.5 / 1 seconds. Vacuum up the loot.',
-    [25, 180, 700],
+    [240, 1800, 9600],
   ],
-  ['Room to breathe', 'Swarm limit +3 per rank.', [12, 70, 220, 520]],
-  ['Silencer', 'Flies spook 20% less easily per rank.', [15, 80, 240]],
-  ['Cow magnet', 'Start with 40 more coins per rank.', [18, 90, 250, 600]],
-  ['Bellows', 'Permanent suction +20% per rank.', [30, 100, 350, 800]],
-  ['Compost club', 'Scoops clear one extra pile per rank.', [20, 80, 290]],
-  ['Fly miles', 'Buzzbucks +20% per rank.', [45, 140, 400]],
+  ['Room to breathe', 'Swarm limit +3 per rank.', [80, 480, 2400, 9600]],
+  ['Silencer', 'Flies spook 20% less easily per rank.', [110, 850, 5100]],
+  ['Cow magnet', 'Start with 40 more coins per rank.', [130, 700, 3300, 12000]],
+  ['Bellows', 'Permanent suction +20% per rank.', [180, 900, 4200, 15000]],
+  ['Compost club', 'Scoops clear one extra pile per rank.', [100, 750, 4500]],
+  ['Fly miles', 'Squidlies +20% per rank.', [320, 2400, 12000]],
 ]
 export const duration = 32
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
+export function squidLabel(n) {
+  return n === 1 ? 'Squidly' : 'Squidlies'
+}
+function newLog() {
+  return { catches: 0, earned: 0, banked: 0, scooped: 0 }
+}
+function farmRecords() {
+  return { history: [], totals: newLog(), bestVac: 0, bonus: 0 }
+}
+
+// Pre-HQ saves contain a wallet and daily counters, but no historical totals.
+// Carry over the balance at face value and label partial runs in the log.
+export function restore(s) {
+  if (!s) return fresh()
+  const m = s.meta
+  if (m.squidlies === undefined) {
+    Object.assign(m, farmRecords(), { squidlies: m.buzz, bestVac: s.vac, earlierRuns: m.runs })
+    delete m.buzz
+    s.run = newLog()
+    if (s.phase === 'shop' || s.phase === 'live') {
+      s.run.catches = s.catch
+      s.run.earned = s.earned
+      s.run.partial = true
+      if (s.phase === 'shop') s.run.banked = Math.floor(s.bank + 1e-6)
+    }
+  }
+  return s
+}
+export function finish(s, outcome) {
+  if (s.phase !== 'live') return
+  const m = s.meta
+  s.phase = 'dead'
+  m.runs++
+  for (const k of Object.keys(m.totals)) m.totals[k] += s.run[k]
+  m.history.unshift({ ...s.run, number: m.runs, outcome, day: s.day, vac: s.vac, herd: [...s.herd] })
+  m.history.length = Math.min(m.history.length, 10)
+}
 export function fresh(
-  meta = { buzz: 0, best: 1, skills: skills.map(() => 0), seen: [], caught: [], runs: 0 },
+  meta = {
+    ...farmRecords(),
+    squidlies: 0,
+    best: 1,
+    skills: skills.map(() => 0),
+    seen: [],
+    caught: [],
+    runs: 0,
+  },
 ) {
   const s = {
     meta,
+    run: newLog(),
     day: 1,
     phase: 'ready',
     herd: [0],
@@ -219,7 +265,7 @@ export function stats(s) {
     power: v.power * (1 + 0.2 * motor + 0.15 * n('power')),
     scare: Math.max(0, 1 - quiet * 0.2 - Math.floor(s.vac / 5) / 3),
     slots: s.vac === 19 ? Infinity : 1 + Math.floor(s.vac / 4),
-    yield: 1 + n('bait') * 0.15 + bonus * 0.2,
+    bonusPercent: n('bait') * 15 + bonus * 20,
     royal: 1 + n('royal'),
     clean: n('clean'),
     zap,
@@ -230,15 +276,16 @@ export function scoop(s) {
   if (s.phase !== 'live' || !s.piles) return
   const num = Math.min(s.piles, 1 + s.meta.skills[5])
   s.piles -= num
+  s.run.scooped += num
   const a = stats(s)
   s.bank += a.rate * a.clean * num
 }
 export function buySkill(s, i) {
-  if (s.phase !== 'dead') return
+  if (s.phase !== 'dead' && s.phase !== 'ready') return
   const m = s.meta,
     cost = skills[i][2][m.skills[i]]
-  if (m.buzz >= cost) {
-    m.buzz -= cost
+  if (m.squidlies >= cost) {
+    m.squidlies -= cost
     m.skills[i]++
   }
 }
@@ -247,6 +294,7 @@ export function buyVac(s) {
   if (s.phase === 'shop' && v && s.coins >= v.price && !s.offer) {
     s.coins -= v.price
     s.vac++
+    s.meta.bestVac = Math.max(s.vac, s.meta.bestVac)
   }
 }
 export function draw(s) {
@@ -330,8 +378,14 @@ export function step(s, dt, nozzle, emit = () => {}) {
     b.y += (nozzle.y - b.y) * pull
     caught.add(b)
     if (b.hp <= 0 || b.dead) {
-      const pay = Math.ceil(f.pay * a.yield)
-      s.meta.buzz += pay
+      // Carry hundredths across catches. Rounding up per fly made a 15% trait
+      // worth a full extra token on every common fly.
+      s.meta.bonus += f.pay * a.bonusPercent
+      const pay = f.pay + Math.floor(s.meta.bonus / 100)
+      s.meta.bonus %= 100
+      s.meta.squidlies += pay
+      s.run.earned += pay
+      s.run.catches++
       s.earned += pay
       s.catch++
       if (!s.meta.caught.includes(f.id)) s.meta.caught.push(f.id)
@@ -382,12 +436,13 @@ export function step(s, dt, nozzle, emit = () => {}) {
   const count = living().length
   s.panic = count >= a.cap ? s.panic + dt : 0
   if (s.panic >= a.grace) {
-    s.phase = 'dead'
-    s.meta.runs++
+    finish(s, 'swarmed')
     emit('death')
   } else if (!s.time && !s.bugs.length) {
     s.phase = 'shop'
-    s.coins += Math.floor(s.bank + 1e-6)
+    const milk = Math.floor(s.bank + 1e-6)
+    s.coins += milk
+    s.run.banked += milk
     emit('cash')
   }
 }

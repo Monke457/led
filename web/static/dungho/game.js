@@ -10,6 +10,7 @@ const regular = new Intl.NumberFormat('en', { maximumFractionDigits: 1 })
 const compactMoney = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
 const money = (n) => (n >= 10000 ? compactMoney : regular).format(n)
 const price = (n, c = 'coin') => `<span class="prices"><i>${icon(c)}</i>${money(n)}</span>`
+const squidText = (n) => money(n) + ' ' + G.squidLabel(n)
 const btn = (action, txt, style = '', off = false) =>
   `<button data-do="${action}" class="${style}" ${off ? 'disabled' : ''}>${txt}</button>`
 let s,
@@ -27,7 +28,7 @@ let lastHerd,
   attack = 0
 let aspect = 1
 const measure = () => {
-  aspect = canvas.clientWidth / (canvas.clientHeight || 1) / 1.5
+  if (canvas.clientWidth && canvas.clientHeight) aspect = canvas.clientWidth / canvas.clientHeight / 1.5
 }
 new ResizeObserver(measure).observe(canvas)
 const nozzle = { x: 602, y: 409, on: false, speed: 0 }
@@ -82,12 +83,12 @@ async function load() {
     if (!res.ok) throw Error()
     const data = await res.json()
     revision = data.revision
-    s = data.state || G.fresh()
+    s = G.restore(data.state)
     refresh()
     if (s.phase === 'live') {
       pause()
     } else if (s.phase === 'shop') shop()
-    else if (s.phase === 'dead') dead()
+
     if (paused)
       tools[s.vac]
         .decode()
@@ -108,14 +109,19 @@ function refresh() {
     live = s.phase === 'live',
     count = s.bugs.filter((b) => !b.dead).length
   document.body.classList.toggle('live', live && !paused)
-  $('start').hidden = s.phase !== 'ready'
+  const atHome = s.phase === 'ready' || (s.phase === 'dead' && !attack)
+  document.body.classList.toggle('at-home', atHome)
+  if (atHome) home()
+
   $('pause').disabled = !live
   $('scoop').disabled = !live || s.piles === 0
   $('zapper').hidden = !a.zap
   update('dayNo', 'Day ' + s.day)
   update('clock', '0:' + String(Math.ceil(s.time)).padStart(2, '0'))
   update('coins', money(s.coins))
-  update('buzz', money(s.meta.buzz))
+  update('squidlies', money(s.meta.squidlies))
+  update('unit', G.squidLabel(s.meta.squidlies))
+  $('squidlies').parentElement.title = squidText(s.meta.squidlies)
   update('bank', money(Math.floor(s.bank)))
   update('dung', s.piles)
   update('rate', '+' + money(a.rate) + '/s')
@@ -145,14 +151,16 @@ function refresh() {
       'hint',
       !s.time
         ? 'Sunset! Vacuum every last fly, including the ones on the rug.'
-        : `Hold & glide slowly to catch flies.   •   ${a.spawn.toFixed(1)} flies/s   •   Scoop to slow the swarm.`,
+        : `${navigator.maxTouchPoints > 0 ? 'Hold below flies. Drag onto the meter to reach the rug.' : 'Hold & glide slowly to catch flies.'} • ${a.spawn.toFixed(1)} flies/s`,
     )
   if (s.herd.join() !== lastHerd) {
     lastHerd = s.herd.join()
     const n = s.herd.length,
       cols = n === 1 ? 1 : n < 5 ? 2 : 3,
       rows = Math.ceil(n / cols)
-    const compact = matchMedia('(max-width:760px) and (orientation:portrait), (max-width:650px)').matches
+    const compact = matchMedia(
+      '(max-width:760px) and (orientation:portrait), (max-width:650px) and (min-height:561px)',
+    ).matches
     const width = compact ? [0, 42, 34, 26, 25, 23, 23][n] : [0, 64, 45, 42, 40, 32, 32][n]
     $('cows').innerHTML = s.herd
       .map((id, j) => {
@@ -183,29 +191,37 @@ function release() {
   nozzle.speed = 0
   sound.hum(false)
 }
+// Work in CSS pixels first, so touch separation stays consistent across
+// device densities. Allow the drag to continue into the status bar.
+const grip = $('room')
 function aim(ev) {
   const r = canvas.getBoundingClientRect()
+  const offset = ev.pointerType === 'touch' ? Math.min(62, r.height * 0.27) : 0
   target = {
+    offset,
+    scaleX: 900 / r.width,
+    scaleY: 600 / r.height,
     x: G.clamp(((ev.clientX - r.left) * 900) / r.width, 0, 900),
-    y: G.clamp(((ev.clientY - r.top) * 600) / r.height, 0, 600),
+    y: G.clamp(((ev.clientY - r.top - offset) * 600) / r.height, 0, 600),
     id: ev.pointerId,
   }
 }
-canvas.onpointerdown = (ev) => {
+grip.onpointerdown = (ev) => {
   if (stopped || !s || s.phase !== 'live' || paused || target || ev.button !== 0) return
-  canvas.setPointerCapture(ev.pointerId)
+  if (ev.pointerType !== 'touch' && ev.target !== canvas) return
+  grip.setPointerCapture(ev.pointerId)
   aim(ev)
   nozzle.x = target.x
   nozzle.y = target.y
   nozzle.on = true
   sound.hum(true)
 }
-canvas.onpointermove = (ev) => {
+grip.onpointermove = (ev) => {
   if (target?.id === ev.pointerId) aim(ev)
 }
-canvas.onpointerup =
-  canvas.onpointercancel =
-  canvas.onlostpointercapture =
+grip.onpointerup =
+  grip.onpointercancel =
+  grip.onlostpointercapture =
     (ev) => {
       if (target?.id === ev.pointerId) release()
     }
@@ -224,7 +240,7 @@ function effect(kind, b, pay) {
   if (kind === 'catch' || kind === 'flee')
     particles.push({
       x: b.x,
-      y: b.y,
+      y: b.y - 12,
       ttl: 0.6,
       text: pay ? (b.id >= 3 ? G.flies[b.id].name + ' +' + pay : '+' + pay) : '!',
       colour: pay ? '#ffdf59' : '#ff705b',
@@ -234,9 +250,8 @@ function effect(kind, b, pay) {
     release()
     save()
     if (kind === 'death') {
-      // Rush the camera for a moment before handing over to the upgrade screen.
+      // Rush the camera for a moment before returning to Farm HQ.
       attack = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 0.78
-      if (!attack) dead()
     } else shop()
   }
 }
@@ -297,17 +312,35 @@ function draw(t, dt) {
     ctx.strokeStyle = 'white'
     ctx.stroke()
   }
-  if (s.phase === 'live' || s.phase === 'ready') {
+  if (s.phase === 'live') {
     ctx.save()
     ctx.translate(x, y + (on ? 0 : 4 * Math.sin(t * 2)))
-    if (x > 740) ctx.scale(-1, 1)
-    ctx.scale(1 / Math.sqrt(aspect), Math.sqrt(aspect))
-    ctx.rotate(y > 462 ? -0.43 : 0.42)
+    if (target?.offset) {
+      ctx.scale(target.scaleX, target.scaleY)
+      ctx.rotate(Math.PI / 2)
+    } else {
+      if (x > 740) ctx.scale(-1, 1)
+      ctx.scale(1 / Math.sqrt(aspect), Math.sqrt(aspect))
+      ctx.rotate(y > 462 ? -0.43 : 0.42)
+    }
     ctx.shadowColor = '#2e152c88'
     ctx.shadowBlur = 4
     ctx.shadowOffsetY = 6
-    const w = on ? 149 : 195
-    ctx.drawImage(tools[s.vac], -w * 0.06, -w * 0.345, w, w * 0.577)
+    const w = target?.offset ? target.offset * 1.28 : on ? 149 : 195
+    ctx.drawImage(tools[s.vac], target?.offset ? 3 : -w * 0.06, -w * 0.345, w, w * 0.577)
+    ctx.restore()
+  }
+  if (target?.offset) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(target.scaleX, target.scaleY)
+    ctx.beginPath()
+    ctx.arc(0, 0, 5, 0, Math.PI * 2)
+    ctx.lineWidth = 2.2
+    ctx.fillStyle = '#fff8bc'
+    ctx.strokeStyle = '#281829'
+    ctx.fill()
+    ctx.stroke()
     ctx.restore()
   }
   ctx.textAlign = 'center'
@@ -333,24 +366,23 @@ function frame(ms) {
   if (attack > 0 && !stopped) {
     attack = Math.max(0, attack - dt)
     draw(ms / 1000, dt)
-    if (!attack) dead()
-  } else if (!paused && !stopped) {
-    if (s.phase === 'live') {
-      for (let left = dt; left > 0 && s.phase === 'live'; left -= 1 / 60) {
-        const tick = Math.min(1 / 60, left)
-        steer(tick)
-        G.step(s, tick, nozzle, effect)
-      }
-      if (ms > ui || s.phase !== 'live') {
-        refresh()
-        ui = ms + 65
-      }
+    if (!attack) refresh()
+  } else if (!paused && !stopped && s.phase === 'live') {
+    for (let left = dt; left > 0 && s.phase === 'live'; left -= 1 / 60) {
+      const tick = Math.min(1 / 60, left)
+      steer(tick)
+      G.step(s, tick, nozzle, effect)
     }
-    draw(ms / 1000, dt)
+    if (ms > ui || s.phase !== 'live') {
+      refresh()
+      ui = ms + 65
+    }
+    if (s.phase !== 'dead' || attack) draw(ms / 1000, dt)
   }
   requestAnimationFrame(frame)
 }
-function popup(title, content, close = false) {
+function popup(title, content, close = false, style = '') {
+  dialog.className = style
   $('sheet').innerHTML =
     `<div class="row"><h3 id="heading">${title}</h3>${close ? `<button class="close" aria-label="Close" data-do="close">${icon('close')}</button>` : ''}</div>${content}`
   if (!dialog.open) dialog.showModal()
@@ -372,45 +404,142 @@ function guide() {
   const content =
     view === 'help'
       ? `<p>Keep your living room fly-free for ${G.duration} seconds, then vacuum up the stragglers to bank your milk money.</p>
- ${line(vacuum(s.vac), 'Hold to vacuum', 'Press near a fly, then glide slowly. Fast sweeps spook flies. Keep big ones at the nozzle until they pop.')}
- ${line(pile, 'The poop dilemma', 'More manure hatches more flies. Scoop to reduce the pressure or leave it for extra Buzzbucks. Manure carries over.')}
+ ${line(vacuum(s.vac), 'Hold to vacuum', 'On touchscreens, hold below a fly. The nozzle sits above your thumb. Drag onto the swarm bar for low flies. With a mouse, aim directly. Fast sweeps spook flies.')}
+ ${line(pile, 'The poop dilemma', 'More manure hatches more flies. Scoop to reduce the pressure or leave it for extra Squidlies. Manure carries over.')}
  ${line(bug(1), 'Watch the meter', `At ${G.stats(s).cap} live flies you have ${G.stats(s).grace}s to get below the limit. Dead flies on the rug are safe.`)}
  ${line(icon('coin'), 'Milk money', 'Each cow pays every second. Milk prices climb daily. Buy vacuums or draw three cows and pick one. At six, swap one out.')}
- ${line(icon('buzz'), 'Buzzbucks', 'Catch flies for purple tokens. After a wipeout, spend them on permanent gear. Keep your breed unlocks and unspent tokens.')}
+ ${line(icon('squid'), 'Squidlies', 'Catch flies to earn Squidlies. Spend them on permanent gear in the workshop at Farm HQ.')}
  ${line(bug(9), 'Royal visit', 'Keep three different rarities in one herd to summon a Gilded Flyking at dawn.')}
- <p>Best day ${m.best} · ${m.runs} wipeouts · Autosaves in this browser’s farm on the server.</p>`
+ <p>Best day ${m.best} · ${m.runs} runs · Autosaves in this browser’s farm on the server.</p>`
       : view === 'herd'
-        ? `<h4>Your herd</h4>${s.herd.map((id) => line(cow(id), G.breeds[id].name, G.perks[G.breeds[id].perk])).join('')}
- <h4>Breed book · ${m.seen.length}/30 raised</h4><p>Reach the listed day once to add a breed to all future cattle draws.</p><div class="cards">${G.breeds.map((b) => `<div class="card" style="background:${b.day <= m.best ? G.colours[b.tier] : '#e2d0b3'}">${b.day <= m.best ? cow(b.id) + trait(b) : `Day ${b.day}<small>${G.tiers[b.tier]}</small>${b.name}`}</div>`).join('')}</div>`
+        ? `${s.phase === 'shop' || s.phase === 'live' ? '<h4>Your herd</h4>' + s.herd.map((id) => line(cow(id), G.breeds[id].name, G.perks[G.breeds[id].perk])).join('') : ''}
+ <h4>${unlocked(m)}/30 unlocked · ${m.seen.length} raised</h4><p>Reach the listed day once to add a breed to all future cattle draws.</p><div class="cards">${G.breeds.map((b) => `<div class="card" style="background:${b.day <= m.best ? G.colours[b.tier] : '#e2d0b3'}">${b.day <= m.best ? cow(b.id) + trait(b) + (m.seen.includes(b.id) ? '<small>✓ Raised</small>' : '<small>In draws</small>') : `Day ${b.day}<small>${G.tiers[b.tier]}</small>${b.name}`}</div>`).join('')}</div>`
         : `<p>${m.caught.length} of 10 species caught. Larger flies resist suction but pay more.</p>` +
           G.flies
-            .map((f) => line(bug(f.id), f.name, `Day ${f.day} · ${f.note}`, price(f.pay, 'buzz')))
+            .map((f) =>
+              line(
+                bug(f.id),
+                f.name,
+                `${m.caught.includes(f.id) ? 'Caught' : 'Day ' + f.day} · ${f.note}`,
+                price(f.pay, 'squid'),
+              ),
+            )
             .join('')
   popup('Field guide', `<div class="tabs">${tabs}</div>${content}`, true)
+}
+function unlocked(m) {
+  return G.breeds.filter((b) => b.day <= m.best).length
+}
+function home() {
+  const m = s.meta,
+    recent = m.history[0]
+  const skills = m.skills.filter((n) => n > 0).length
+  const available = G.skills.some((skill, i) => skill[2][m.skills[i]] <= m.squidlies)
+  $('records').innerHTML = [
+    ['Runs', m.runs],
+    ['Best day', m.best],
+    ['Flies logged', m.totals.catches],
+  ]
+    .map(([label, value]) => `<div><b>${money(value)}</b><small>${label}</small></div>`)
+    .join('')
+  $('result').innerHTML = recent
+    ? `<b>${recent.outcome === 'swarmed' ? 'Swarmed!' : 'Run ended'} · Day ${recent.day}</b><span>${recent.catches} caught · +${squidText(recent.earned)}${recent.partial ? ' (partial)' : ''}</span>`
+    : `<b>${m.runs ? 'Welcome back!' : 'Your first shift'}</b><span>Catch flies, earn coins and grow your herd.</span>`
+  const shelf = (key, art, name, sub) =>
+    btn(key, `<i>${art}</i><div>${name}<small>${sub}</small></div>`, 'tile ' + key)
+  $('shelves').innerHTML = [
+    shelf(
+      'workshop',
+      icon('squid'),
+      'Workshop',
+      available ? 'Upgrade ready' : skills + '/' + G.skills.length + ' owned',
+    ),
+    shelf('herd', cow(0), 'Cow book', unlocked(m) + '/' + G.breeds.length + ' unlocked'),
+    shelf('gear', vacuum(m.bestVac), 'Vacuums', m.bestVac + 1 + '/' + G.vacs.length + ' used'),
+    shelf('flies', bug(2), 'Fly files', m.caught.length + '/' + G.flies.length + ' caught'),
+  ].join('')
+  $('go').querySelector('span').textContent = m.runs ? 'New run' : 'Start run'
+}
+function historyLog() {
+  const { history, totals: t, earlierRuns } = s.meta
+  popup(
+    'Run log',
+    `<div class="summary">${price(t.banked)} milk coins · ${squidText(t.earned)} earned</div>
+    <p>${money(t.catches)} flies caught · ${money(t.scooped)} piles scooped</p>
+    ${earlierRuns || history.some((r) => r.partial) ? '<p>Totals start with Farm HQ. Earlier saves kept your run count and best day. Runs already underway include the saved day and later days.</p>' : ''}
+    <h4>Last 10 runs</h4>
+    ${history.length ? history.map((r) => line(vacuum(r.vac), `#${r.number} · Day ${r.day} · ${r.outcome === 'swarmed' ? 'Swarmed' : 'Retired'}`, `${r.partial ? 'Partial · ' : ''}${r.catches} flies · +${squidText(r.earned)} · ${money(r.banked)} coins<br>${G.vacs[r.vac].name} · ${r.herd.map((i) => G.breeds[i].name).join(', ')}`)).join('') : '<p>Finish your first run to record it here.</p>'}`,
+    true,
+  )
+}
+function gear() {
+  const n = s.meta.bestVac
+  popup(
+    'Vacuum shed',
+    `<p>You’ve used ${n + 1} of 20 vacuums. Each run starts with the Crumb Snatcher.</p>` +
+      G.vacs
+        .map((v) =>
+          line(
+            vacuum(v.id),
+            v.name,
+            `${v.id <= n ? 'Used' : 'Not yet used'} · ${v.power.toFixed(1)}× power · ${v.reach} reach<br>${v.feature}`,
+            v.id ? price(v.price) : 'Starter',
+          ),
+        )
+        .join(''),
+    true,
+  )
+}
+function workshop(selected) {
+  const m = s.meta
+  const cost = (i) => G.skills[i][2][m.skills[i]]
+  const art = [icon('zap'), bug(1), vacuum(2), cow(0), vacuum(8), icon('shovel'), icon('squid')]
+  if (selected === undefined)
+    selected = Math.max(
+      0,
+      G.skills.findIndex((_, i) => cost(i) <= m.squidlies),
+    )
+  const [name, desc] = G.skills[selected],
+    amount = cost(selected)
+  popup(
+    'Workshop',
+    `<div class="summary">${price(m.squidlies, 'squid')} ${G.squidLabel(m.squidlies)} · Permanent gear</div>
+    <div class="tools">${G.skills.map(([label, , ranks], i) => btn('select-' + i, `<i>${art[i]}</i><span>${label}</span><small>${m.skills[i]}/${ranks.length}</small>`, i === selected ? 'yellow' : '')).join('')}</div>
+    <div class="detail"><b>${name}</b><p>${desc}</p>
+    ${amount ? btn('skill-' + selected, `Upgrade · ${price(amount, 'squid')}`, 'green wide', amount > m.squidlies) : '<b>Fully upgraded!</b>'}</div>`,
+    true,
+    'workshopSheet',
+  )
 }
 function shop() {
   if (s.offer) return offer()
   const a = G.stats(s),
     v = G.vacs[s.vac + 1]
   const extra = G.breeds.filter((b) => b.day === s.day + 1 && b.day > s.meta.best)
+  const royal = new Set(s.herd.map((id) => G.breeds[id].tier)).size >= 3
   popup(
     `Day ${s.day} cleared!`,
-    `<p>${s.catch} flies · +${money(s.earned)} Buzzbucks · +${money(Math.floor(s.bank))} coins banked</p>
- <div class="row"><h4>Farm shop</h4>${price(s.coins)}</div>
- ${
-   v
-     ? line(
-         vacuum(v.id),
-         v.name,
-         `${v.feature} · ${v.power.toFixed(1)}× power · ${v.reach} reach`,
-         btn('vac', price(v.price), 'yellow', s.coins < v.price),
-       )
-     : line(vacuum(19), 'Gravity Well', 'Fully upgraded. Mind the furniture.')
- }
- ${line(cow(0), 'Cattle draw', `Pick one of three. ${s.herd.length}/6 stalls full. ${s.herd.length === 6 ? 'Swap an existing cow.' : 'More cows, more poop.'}`, btn('draw', price(a.roll), 'yellow', s.coins < a.roll))}
- <div class="line"><div class="info">${G.vacs[s.vac].name}<div class="desc">+${money(a.rate)}/s today · ${s.piles} piles · ${new Set(s.herd.map((id) => G.breeds[id].tier)).size >= 3 ? 'Flyking summoned!' : '3 herd rarities summon a Flyking.'}</div></div>${btn('herd', 'Herd')}</div>
- ${extra.length ? `<p>New in tomorrow’s draws: ${extra.map((b) => b.name).join(', ')}</p>` : ''}
- ${btn('next', 'Start day ' + (s.day + 1), 'wide green')}`,
+    `
+    <div class="summary"><span>${s.catch} caught</span><span>+${squidText(s.earned)}</span><span>+${money(Math.floor(s.bank + 1e-6))} coins</span></div>
+    <div class="shopBar"><b>Farm shop</b>${price(s.coins)}</div>
+    <div class="goods">
+    ${
+      v
+        ? line(
+            vacuum(v.id),
+            v.name,
+            `${v.power.toFixed(1)}× power · ${v.reach} reach<br>${v.feature}`,
+            btn('vac', price(v.price), 'yellow', s.coins < v.price),
+          )
+        : line(vacuum(19), 'Gravity Well', 'Fully upgraded. Mind the furniture.')
+    }
+    ${line(cow(0), 'Cattle draw', `Pick 1 of 3 · ${s.herd.length}/6 stalls<br>${s.herd.length === 6 ? 'Swap a cow' : 'Grow your herd'}`, btn('draw', price(a.roll), 'yellow', s.coins < a.roll))}
+    </div>
+    <div class="row herdLine"><div>+${money(a.rate)}/s · ${s.piles} ${s.piles === 1 ? 'pile' : 'piles'}<div class="desc">${royal ? 'Flyking summoned!' : '3 rarities summon a Flyking'}</div></div>${btn('herd', 'Herd')}</div>
+    ${extra.length ? `<div class="coming">Coming up · ${extra.map((b) => b.name).join(', ')}</div>` : ''}
+    ${btn('next', 'Start day ' + (s.day + 1), 'wide green')}`,
+    false,
+    'market',
   )
 }
 function offer() {
@@ -419,31 +548,11 @@ function offer() {
   popup(
     replace ? 'Free up a stall' : 'Pick a cow',
     `
- <p>${replace ? 'Choose a cow to replace with ' + G.breeds[chosen].name + '.' : 'Keep one. Its trait applies to your whole herd unless it affects its own manure.'}</p>
- <div class="cards">${choices.map((id, i) => `<button style="background:${G.colours[G.breeds[id].tier]}" data-do="${replace ? 'swap' : 'pick'}-${i}">${cow(id)}${trait(G.breeds[id])}</button>`).join('')}</div>
- ${replace ? btn('back', 'Back') : btn('pass', 'Pass on all three')}`,
-  )
-}
-function dead() {
-  const m = s.meta
-  popup(
-    'Swarmed!',
-    `<div class="row"><div>Day ${s.day} · Best ${m.best}</div>${price(m.buzz, 'buzz')}</div>
- <p>The flies own the house now. Your herd, coins and vacuum reset. Keep your unlocks and spend Buzzbucks below.</p>
- <h4>Permanent upgrades</h4>
- ${G.skills
-   .map(([name, desc, costs], i) => {
-     const n = m.skills[i],
-       cost = costs[n]
-     return line(
-       [icon('zap'), bug(1), vacuum(2), cow(0), vacuum(8), icon('shovel'), icon('buzz')][i],
-       name + ' · ' + n + '/' + costs.length,
-       desc,
-       cost ? btn('skill-' + i, price(cost, 'buzz'), 'yellow', m.buzz < cost) : 'Max',
-     )
-   })
-   .join('')}
- ${btn('restart', 'New run', 'wide green')}`,
+    <div class="prompt">${replace ? 'Which cow should ' + G.breeds[chosen].name + ' replace?' : 'Choose one to join your herd.'}</div>
+    <div class="cards">${choices.map((id, i) => `<button style="background:${G.colours[G.breeds[id].tier]}" data-do="${replace ? 'swap' : 'pick'}-${i}">${cow(id)}${trait(G.breeds[id])}</button>`).join('')}</div>
+    ${replace ? btn('back', 'Back') : btn('pass', 'Pass on all three')}`,
+    false,
+    replace ? 'market offers swap' : 'market offers',
   )
 }
 function pause() {
@@ -451,14 +560,14 @@ function pause() {
   release()
   popup(
     'Taking five',
-    `<p>Day ${s.day} · ${s.catch} caught · ${money(s.earned)} Buzzbucks earned today</p>
+    `<p>Day ${s.day} · ${s.catch} caught · ${squidText(s.earned)} earned today</p>
  ${btn('close', 'Resume', 'wide green')}${btn('help', 'Field guide', 'wide')}${btn('retire', 'End run', 'wide')}`,
   )
 }
 function close() {
   if (stopped) return
   if (s.phase === 'shop') return shop()
-  if (s.phase === 'dead') return dead()
+
   paused = false
   dialog.close()
   refresh()
@@ -467,7 +576,7 @@ dialog.oncancel = (e) => {
   e.preventDefault()
   close()
 }
-dialog.onclick = (ev) => {
+$('hq').onclick = dialog.onclick = (ev) => {
   const button = ev.target.closest('[data-do]')
   if (!button || stopped) return
   const [action, idx] = button.dataset.do.split('-'),
@@ -478,25 +587,25 @@ dialog.onclick = (ev) => {
     return guide()
   }
   if (action === 'close') return close()
+  if (action === 'history') return historyLog()
+  if (action === 'gear') return gear()
+  if (action === 'workshop') return workshop()
+  if (action === 'select') return workshop(i)
   if (action === 'retire')
     return popup(
       'End this run?',
-      `<p>Keep your Buzzbucks and breed unlocks. Lose your coins, cows and vacuum.</p>${btn('end', 'End run', 'wide yellow')}${btn('close', 'Resume', 'wide')}`,
+      `<p>Keep your Squidlies and breed unlocks. Lose your coins, cows and vacuum.</p>${btn('end', 'End run', 'wide yellow')}${btn('close', 'Resume', 'wide')}`,
     )
-  const scroll = dialog.scrollTop
   switch (action) {
     case 'end':
-      s.phase = 'dead'
-      s.meta.runs++
+      G.finish(s, 'retired')
       break
     case 'skill':
       G.buySkill(s, i)
       sound.play('buy')
-      break
-    case 'restart':
-      s = G.fresh(s.meta)
-      s.phase = 'live'
-      break
+      save()
+      refresh()
+      return workshop(i)
     case 'vac':
       G.buyVac(s)
       sound.play('buy')
@@ -535,11 +644,17 @@ dialog.onclick = (ev) => {
   save()
   refresh()
   close()
-  if (action === 'skill') dialog.scrollTop = scroll
 }
 $('go').onclick = () => {
+  if (!s || stopped || !['ready', 'dead'].includes(s.phase)) return
+  s = G.fresh(s.meta)
+  paused = false
+  particles = []
+  beam = null
+  Object.assign(nozzle, { x: 602, y: 409 })
   s.phase = 'live'
   refresh()
+  measure()
   save()
   sound.play('click')
 }

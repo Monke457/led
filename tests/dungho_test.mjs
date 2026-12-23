@@ -32,7 +32,7 @@ test('catalogues, rarity counts and vacuum progression', () => {
   }
   assert.equal(G.stats(s).slots, Infinity)
 })
-test('a noisy approach scares a fly, a steady hold earns Buzzbucks', () => {
+test('a noisy approach scares a fly, a steady hold earns a Squidly', () => {
   const s = play(),
     b = s.bugs[0]
   const aim = { x: b.x - 100, y: b.y, on: true, speed: 800 }
@@ -40,7 +40,7 @@ test('a noisy approach scares a fly, a steady hold earns Buzzbucks', () => {
   assert.ok(b.fear > 0)
   const still = play()
   tick(still, 0.5, { x: 192, y: 215, on: true, speed: 0 })
-  assert.equal(still.meta.buzz, 2)
+  assert.equal(still.meta.squidlies, 1)
   assert.equal(still.catch, 1)
 })
 test('manure has a cost, milk pays only on clearing the day', () => {
@@ -65,7 +65,7 @@ test('manure has a cost, milk pays only on clearing the day', () => {
 })
 test('swarm grace permits recovery, then a wipeout resets only the run', () => {
   const s = play()
-  s.meta.buzz = 30
+  s.meta.squidlies = 245
   s.meta.best = 16
   s.vac = 4
   s.coins = 100
@@ -76,12 +76,13 @@ test('swarm grace permits recovery, then a wipeout resets only the run', () => {
   assert.equal(s.panic, 0)
   tick(s, 40)
   assert.equal(s.phase, 'dead')
+  assert.equal(s.meta.history[0].outcome, 'swarmed')
   G.buySkill(s, 0)
   const next = G.fresh(s.meta)
   assert.equal(next.vac, 0)
   assert.equal(next.coins, 0)
   assert.equal(next.meta.best, 16)
-  assert.equal(next.meta.buzz, 5)
+  assert.equal(next.meta.squidlies, 5)
   assert.equal(G.stats(next).zap, 1)
 })
 test('zapped flies wait on the floor and pay only when collected', () => {
@@ -92,10 +93,10 @@ test('zapped flies wait on the floor and pay only when collected', () => {
   tick(s, 5)
   assert.ok(s.bugs[0].dead)
   assert.equal(s.phase, 'live')
-  assert.equal(s.meta.buzz, 0)
+  assert.equal(s.meta.squidlies, 0)
   assert.equal(s.bugs[0].y, 540)
   G.step(s, 1 / 60, { ...off, x: s.bugs[0].x, y: 540, on: true })
-  assert.equal(s.meta.buzz, 2)
+  assert.equal(s.meta.squidlies, 1)
   assert.equal(s.phase, 'shop')
 })
 test('draw costs once, respects unlocks, survives reload and can replace a full stall', () => {
@@ -120,4 +121,100 @@ test('draw costs once, respects unlocks, survives reload and can replace a full 
   G.nextDay(s)
   assert.equal(s.meta.best, 2)
   assert.ok(s.bugs.some((b) => b.id === 9))
+})
+
+test('the first day alone cannot buy permanent gear, even at maximum payout', () => {
+  assert.deepEqual([0, 1, 2].map(G.squidLabel), ['Squidlies', 'Squidly', 'Squidlies'])
+  const s = play()
+  for (let i = 0; i < 60 * G.duration; i++) {
+    G.step(s, 1 / 60, off)
+    for (const b of s.bugs) b.dead = true
+  }
+  const best = Math.max(...G.flies.filter((f) => f.day === 1).map((f) => f.pay))
+  assert.ok(s.bugs.length * best < Math.min(...G.skills.map((skill) => skill[2][0])))
+})
+
+test('percentage bonuses accumulate across runs without rounding up each common fly', () => {
+  let s = play()
+  s.meta.skills[6] = 1
+  for (let i = 0; i < 5; i++) {
+    tick(s, 0.5, { on: true, x: 192, y: 215, speed: 0 })
+    G.finish(s, 'retired')
+    assert.equal(s.meta.squidlies, i === 4 ? 6 : i + 1)
+    s = G.restore(JSON.parse(JSON.stringify(G.fresh(s.meta))))
+    s.phase = 'live'
+  }
+  assert.equal(s.meta.bonus, 0)
+  assert.equal(s.meta.totals.earned, 6)
+})
+
+test('a run includes earlier days, only banked coins and one log entry per finish', () => {
+  let s = play()
+  G.scoop(s)
+  s.bugs.length = 1
+  s.time = 0
+  s.bank = 83.6
+  tick(s, 0.5, { on: true, x: 192, y: 215, speed: 0 })
+  assert.equal(s.phase, 'shop')
+  G.buyVac(s)
+  G.nextDay(s)
+  assert.equal(s.catch, 0)
+  tick(s, 0.5, { on: true, x: 192, y: 215, speed: 0 })
+  G.finish(s, 'retired')
+  G.finish(s, 'swarmed')
+  assert.equal(s.meta.runs, 1)
+  assert.deepEqual(s.meta.totals, { banked: 83, catches: 2, earned: 2, scooped: 1 })
+  assert.deepEqual(s.meta.history[0], {
+    ...s.meta.totals,
+    day: 2,
+    number: 1,
+    vac: 1,
+    herd: [0],
+    outcome: 'retired',
+  })
+  for (let i = 0; i < 11; i++) {
+    s = G.fresh(s.meta)
+    s.phase = 'live'
+    G.scoop(s)
+    G.finish(s, 'retired')
+  }
+  assert.equal(s.meta.history.length, 10)
+  assert.equal(s.meta.history[0].number, 12)
+  assert.equal(s.meta.totals.scooped, 12)
+  assert.equal(s.meta.best, 2)
+  assert.equal(s.meta.bestVac, 1)
+  assert.deepEqual(s.meta.caught, [1])
+})
+
+test('old farms retain their wallet, unlocks, gear and pending draw on repeated loads', () => {
+  const old = {
+    ...play(),
+    phase: 'shop',
+    day: 5,
+    catch: 7,
+    earned: 23,
+    bank: 113.2,
+    vac: 3,
+    offer: [0, 2, 3],
+    meta: { buzz: 241, best: 7, skills: [0, 1, 0, 0, 0, 0, 0], seen: [0, 6], caught: [1, 2], runs: 5 },
+  }
+  delete old.run
+  const s = G.restore(JSON.parse(JSON.stringify(G.restore(old))))
+  assert.equal(s.meta.squidlies, 241)
+  assert.equal('buzz' in s.meta, false)
+  assert.equal(s.meta.bestVac, 3)
+  assert.equal(s.meta.best, 7)
+  assert.deepEqual(s.meta.seen, [0, 6])
+  assert.deepEqual(s.meta.caught, [1, 2])
+  assert.deepEqual(s.meta.history, [])
+  assert.deepEqual(s.offer, [0, 2, 3])
+  G.adopt(s, 2)
+  G.nextDay(s)
+  G.finish(s, 'retired')
+  assert.equal(s.meta.history[0].number, 6)
+  assert.equal(s.meta.history[0].partial, true)
+  assert.deepEqual(s.meta.totals, { banked: 113, catches: 7, earned: 23, scooped: 0 })
+  G.buySkill(s, 0)
+  assert.equal(s.meta.squidlies, 1)
+  assert.deepEqual(s.meta.skills, [1, 1, 0, 0, 0, 0, 0])
 })

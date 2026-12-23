@@ -113,9 +113,16 @@ export const icons = {
       '#ed9418',
       'stroke="#ae5518" stroke-width="2"',
     ),
-  buzz:
-    p('M24 2L43 12V35L24 46L5 35V12Z', '#9860df') +
-    p('M25 6L13 27H23L20 40L36 19H26L30 6Z', '#fff3a8', 'stroke-width="2.5"'),
+  squid:
+    p(
+      'M9 30Q2 30 5 22Q11 6 24 2Q37 6 43 22Q46 30 39 30Q46 42 38 43Q34 43 31 35Q30 46 24 46Q18 45 17 35Q14 43 10 43Q2 42 9 30Z',
+      '#b981ff',
+    ) +
+    p('M14 14L21 9', 'none', 'stroke="#f3dbff"') +
+    e(18, 24, 6, 7, '#fff4cf', 'stroke-width="2"') +
+    e(30, 24, 6, 7, '#fff4cf', 'stroke-width="2"') +
+    e(19, 24, 2.8, 4, ink, flat) +
+    e(29, 24, 2.8, 4, ink, flat),
   play: p('M14 7L40 24L14 41Z', cream),
   pause: p('M11 8H20V40H11ZM29 8H38V40H29Z', cream),
   sound: p('M4 17H13L24 7V41L13 31H4Z', cream) + p('M31 16Q40 24 31 32M37 9Q51 24 37 39'),
