@@ -1,11 +1,11 @@
-"""Run with Playwright and Chromium with BREADWALL_PLAYER_PASSWORD set and Sloppy Jalopy running."""
+"""Run with Playwright and Chromium with Sloppy Jalopy running."""
 import os
 from playwright.sync_api import sync_playwright
 
 url = os.getenv('RALLY_URL', 'http://localhost:8091/')
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv('CHROME'))
-    context = browser.new_context(http_credentials={"username": "player", "password": os.environ["BREADWALL_PLAYER_PASSWORD"]})
+    context = browser.new_context()
     p = context.new_page()
     errors = []
     p.on('pageerror', lambda err: errors.append(str(err)))

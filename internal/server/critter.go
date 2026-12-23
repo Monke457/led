@@ -23,21 +23,21 @@ type critterHandler struct {
 }
 
 // critterMux registers the game on its own listener, using the shared web
-// infrastructure and the same authentication as the Breadwall games.
+// infrastructure without requiring Breadwall credentials.
 func (app *webApp) critterMux(s *critter.Store) http.Handler {
 	t := app.templates
 	a := &critterHandler{store: s, runs: map[string]critterRun{}}
 	m := app.newMux()
-	page := authenticated(func(w http.ResponseWriter, r *http.Request) {
+	page := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if err := t.ExecuteTemplate(w, "critter.html", nil); err != nil {
 			http.Error(w, "template error", 500)
 		}
-	})
+	}
 	for _, path := range []string{"/{$}", "/arcade", "/hatchery", "/critterdex", "/expeditions"} {
 		m.HandleFunc("GET "+path, page)
 	}
-	m.HandleFunc("GET /wallet", authenticated(func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("GET /wallet", func(w http.ResponseWriter, r *http.Request) {
 		st, e := s.Get()
 		if e != nil {
 			http.Error(w, "Save unavailable", 500)
@@ -45,22 +45,22 @@ func (app *webApp) critterMux(s *critter.Store) http.Handler {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		t.ExecuteTemplate(w, "critter_wallet", st)
-	}))
-	m.HandleFunc("GET /api/state", authenticated(func(w http.ResponseWriter, r *http.Request) {
+	})
+	m.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		st, e := s.Get()
 		if e != nil {
 			fail(w, e, 500)
 			return
 		}
 		send(w, map[string]any{"state": st, "creatures": critter.Creatures, "routes": critter.MissionRoutes, "maxLevel": critter.MaxLevel, "trailLength": critter.TrailLength, "trailGames": critter.TrailGames(st.Expedition)})
-	}))
-	m.HandleFunc("POST /api/action", authenticated(func(w http.ResponseWriter, r *http.Request) {
+	})
+	m.HandleFunc("POST /api/action", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Content-Type") != "application/json" {
 			fail(w, errors.New("JSON required"), 415)
 			return
 		}
 		a.action(w, r)
-	}))
+	})
 	return app.protect(m)
 }
 func send(w http.ResponseWriter, v any) {

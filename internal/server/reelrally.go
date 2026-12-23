@@ -11,16 +11,16 @@ import (
 // Each listener serves one shared screen and its optional laptop input relay.
 func (app *webApp) rallyMux() http.Handler {
 	m := app.newMux()
-	m.HandleFunc("GET /{$}", authenticated(func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if err := app.templates.ExecuteTemplate(w, "reelrally.html", nil); err != nil {
 			http.Error(w, "template error", 500)
 		}
-	}))
+	})
 	var mu sync.Mutex
 	clients := map[chan string]bool{}
 	valid := regexp.MustCompile("^[0-9]{1,3}(,[0-9]{1,3}){2}$")
-	pads := authenticated(func(w http.ResponseWriter, r *http.Request) {
+	pads := func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" {
 			if r.Header.Get("X-Rally") != "1" {
 				http.Error(w, "invalid", 403)
@@ -69,7 +69,7 @@ func (app *webApp) rallyMux() http.Handler {
 				return
 			}
 		}
-	})
+	}
 	m.HandleFunc("GET /pads", pads)
 	m.HandleFunc("POST /pads", pads)
 	return app.protect(m)

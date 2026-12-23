@@ -46,13 +46,6 @@ func (app *webApp) protect(m *http.ServeMux) http.Handler {
 		m.ServeHTTP(w, r)
 	}))
 }
-func authenticated(h http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if requireAuth(w, r) {
-			h(w, r)
-		}
-	}
-}
 
 // DefaultCritterDB keeps existing local saves intact when switching from v0.1.
 func DefaultCritterDB() string {

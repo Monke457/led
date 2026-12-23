@@ -15,7 +15,7 @@ import (
 
 func main() {
 	var cfg breadlab.Config
-	flag.StringVar(&cfg.LEDAddr, "led-addr", breadlab.DefaultLEDAddr, "Breadwall listen address (empty disables)")
+	flag.StringVar(&cfg.LEDAddr, "led-addr", "127.0.0.1:8080", "Breadwall listen address (empty disables)")
 	flag.StringVar(&cfg.CritterAddr, "critter-addr", breadlab.DefaultCritterAddr, "Critter Chaos listen address (empty disables)")
 	flag.StringVar(&cfg.CritterDB, "critter-db", server.DefaultCritterDB(), "Critter Chaos SQLite save path")
 	flag.StringVar(&cfg.RallyAddr, "rally-addr", breadlab.DefaultRallyAddr, "Sloppy Jalopy listen address (empty disables)")

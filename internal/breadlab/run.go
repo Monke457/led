@@ -13,8 +13,8 @@ import (
 
 const (
 	DefaultLEDAddr     = "0.0.0.0:8080"
-	DefaultCritterAddr = "0.0.0.0:8090"
-	DefaultRallyAddr   = "0.0.0.0:8091"
+	DefaultCritterAddr = "127.0.0.1:8090"
+	DefaultRallyAddr   = "127.0.0.1:8091"
 )
 
 // Empty addresses disable that application entirely.

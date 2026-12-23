@@ -16,7 +16,7 @@ and eventually experimenting with other generative effects and sensors.
 ## Breadlab development entry point
 
 Breadlab coordinates the sibling Breadwall, Critter Chaos and Sloppy Jalopy applications.
-All three share the existing Go module, web server package, authentication and assets.
+All three share the existing Go module, web server package and assets.
 
 Critter Chaos and Sloppy Jalopy remain independent of the physical LED matrix.
 
@@ -28,22 +28,25 @@ go run ./cmd/breadlab
 
 The default virtual display works on a laptop without LED hardware. One process
 serves Breadwall at **http://localhost:8080**, Critter Chaos at
-**http://localhost:8090** and [Sloppy Jalopy](docs/reelrally.md) at **http://localhost:8091**. All listeners use the existing
-`BREADWALL_USERNAME`, `BREADWALL_PASSWORD` and
-`BREADWALL_PLAYER_PASSWORD` environment variables. Critter Chaos allows both the
-admin role and the `player` role, as with the existing games page; it has
-one shared single-player save. Your browser may prompt for the same credentials
-again on the different port. If your laptop shell does not already have the
-Breadwall credentials set, set them in the shell before starting the program.
-Keep the service on a trusted LAN; Basic Auth over plain HTTP is not encrypted.
-Use the existing HTTPS setup if exposing any listener outside that network.
+**http://localhost:8090** and [Sloppy Jalopy](docs/reelrally.md) at **http://localhost:8091**.
+
+Only Breadwall uses Basic Auth via `BREADWALL_USERNAME`, `BREADWALL_PASSWORD`
+and `BREADWALL_PLAYER_PASSWORD`. Both games allow anonymous access. Anyone
+with access can change the single Critter save or send controller input.
+Use `-critter-db` with a separate file for guests.
+
+**LAN change:** The combined launcher now binds all three HTTP ports to
+127.0.0.1 by default. Use [local HTTPS and DNS](docs/home-network.md)
+for access from other devices. Explicit address flags override this protection.
+The standalone Pi launcher (`cmd/led`) still listens on all interfaces by default.
+Restrict that listener separately and use HTTPS for credentials over the network.
 
 Individual launchers use the **same** infrastructure, but start only their own application:
 
 ```sh
 go run ./cmd/led                        # Breadwall only
-go run ./cmd/critter -addr 0.0.0.0:8090  # Critter Chaos only
-go run ./cmd/reelrally -addr 0.0.0.0:8091  # Sloppy Jalopy only, available to the TV
+go run ./cmd/critter  # Critter Chaos only
+go run ./cmd/reelrally  # Sloppy Jalopy only
 ```
 
 Do not run the same application twice against the same port/save. Breadlab
@@ -64,7 +67,7 @@ up the database with the server stopped.
 
 ### Layout
 
-- `cmd/breadlab`: central two-application development launcher
+- `cmd/breadlab`: central three-application development launcher
 - `cmd/led`: standalone Breadwall launcher (virtual/physical display)
 - `cmd/critter`: standalone Critter Chaos launcher
 - `internal/breadlab`: shared application lifecycle coordinator
@@ -100,16 +103,16 @@ node tests/critter_physics_test.js
 ```
 
 Optional Chromium smoke tests use a disposable save on a separate port. In one
-terminal, with temporary test credentials:
+terminal:
 
 ```sh
-BREADWALL_PLAYER_PASSWORD=test-only go run ./cmd/critter -addr 127.0.0.1:8091 -db /tmp/critter-smoke.db
+go run ./cmd/critter -addr 127.0.0.1:8091 -db /tmp/critter-smoke.db
 ```
 
 In another terminal, with Python Playwright and Chromium installed:
 
 ```sh
-CRITTER_URL=http://127.0.0.1:8091 CRITTER_TEST_PASSWORD=test-only python tests/critter_browser_smoke.py
+CRITTER_URL=http://127.0.0.1:8091 python tests/critter_browser_smoke.py
 ```
 
 Use a fresh disposable database for each smoke run. The suite covers

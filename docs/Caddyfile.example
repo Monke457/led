@@ -1,0 +1,25 @@
+# Use the laptop's reserved IPv4 address and the actual home subnet.
+# Run on the same machine as cmd/breadlab, directly facing the LAN.
+{
+	auto_https disable_redirects
+}
+
+(home) {
+	bind 192.168.1.50
+	tls internal
+	@outside not remote_ip 192.168.1.0/24
+	respond @outside 403
+	reverse_proxy 127.0.0.1:{args[0]}
+}
+
+led.home.arpa {
+	import home 8080
+}
+
+critter.home.arpa {
+	import home 8090
+}
+
+jalopy.home.arpa {
+	import home 8091
+}

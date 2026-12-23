@@ -4,18 +4,18 @@ A one-screen, three-player LAN racer. One person can practise by leaving the oth
 
 ## Host on Linux
 
-Run from the Breadlab repository root with your existing Breadwall login environment.
-The player account uses BREADWALL_PLAYER_PASSWORD. Sign in separately on the laptop and TV.
-Use a trusted home network because Basic Auth over HTTP is unencrypted.
+Run from the Breadlab repository root. No credentials are needed.
 
-    go run ./cmd/reelrally -addr 0.0.0.0:8091
+    go run ./cmd/reelrally
 
-This invokes Breadlab with only the racer enabled. Omit -addr for laptop-only loopback.
+The standalone and combined launchers default to loopback for the racer.
+Follow [local HTTPS and DNS](home-network.md) to share with the TV.
+Anyone who can reach the game can send controller input.
 The combined launcher also includes Sloppy Jalopy on 8091 by default. To disable it use
 `go run ./cmd/breadlab -rally-addr=""`. Use only one launcher at a time.
 
 1. Try http://localhost:8091/ on your laptop. Press Enter, hold W and use Q to jump. F11 goes fullscreen on desktop.
-2. Open http://LAPTOP-IP:8091/ on the TV on the same home Wi-Fi. Substitute the laptop's Wi-Fi IPv4 address from `hostname -I`. Avoid guest Wi-Fi with client isolation.
+2. Open https://jalopy.home.arpa/ on the TV on the same home Wi-Fi. Avoid guest Wi-Fi with client isolation.
 3. For direct play, pair all pads to the display device. Open Pads, press a button on each and check that three separate rows respond. Players follow browser gamepad index order. Recheck after reconnecting. Use Remap to bind eight inputs for each player. Release all buttons and centre the stick between prompts. Sideways Joy-Cons may need SL and SR, and two stick directions for tilt. Use distinct buttons. The browser must report three separate devices. Some systems merge Joy-Cons. Motion controls are not required.
 4. If the TV browser lacks gamepad support or blocks it on HTTP, pair to the laptop instead. Open http://localhost:8091/?relay on the laptop, leave it foreground and keep the normal race page on the TV. Use one relay tab only. Laptop keyboard and pads now drive the TV. In the relay, Enter starts and Esc pauses or backs out on the TV. Remap locally on the relay if needed. Very short taps may be missed on slow networks.
 5. If the TV cannot render smoothly or support EventSource, use the laptop browser over HDMI with Bluetooth pads paired to the laptop. Close the relay when playing directly.
@@ -52,6 +52,6 @@ The badge trailing your kart shows the held item. The HUD lists its action.
 
 ## Smoke test
 
-With the server running and BREADWALL_PLAYER_PASSWORD set, run `python tests/reelrally.py` with Playwright and Chromium installed. CHROME may point to a browser executable. RALLY_URL overrides the base URL including the trailing slash. The tests simulate input. They cannot verify physical pairing or TV browser performance.
+With the server running, run `python tests/reelrally.py` with Playwright and Chromium installed. CHROME may point to a browser executable. RALLY_URL overrides the base URL including the trailing slash. The tests simulate input. They cannot verify physical pairing or TV browser performance.
 
 All graphics are drawn on Canvas. Lilita One is bundled under the SIL Open Font License in web/static/reelrally/OFL.txt.
