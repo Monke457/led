@@ -45,6 +45,51 @@ def retire(page):
     page.wait_for_selector(".at-home #go")
 
 
+def check_linking(browser, first, errors):
+    first.tap("#profileButton")
+    farm = first.inner_text("#farmNumber")
+    first.tap("#generateKey")
+    first.wait_for_selector("#privateKey")
+    key = first.input_value("#privateKey")
+    assert len(key) == 39
+    first.tap("#closeProfile")
+    expect(first.locator("#privateKey")).to_have_value("")
+
+    other = phone(browser, errors)
+    other.on("dialog", lambda dialog: dialog.accept())
+    other.tap("#profileButton")
+    assert farm != other.inner_text("#farmNumber")
+    other.fill("#restoreKey", "bad-key")
+    other.tap("#restoreProfile button")
+    expect(other.locator("#profileMessage")).to_contain_text("unchanged")
+    other.fill("#restoreKey", key.lower().replace("-", ""))
+    with other.expect_navigation():
+        other.tap("#restoreProfile button")
+    expect(other.locator("#result")).to_contain_text("1 caught · +1 Squidly")
+    expect(other.locator("#farmNumber")).to_have_text(farm)
+    other.tap("#go")
+    other.tap("#pause")
+    other.tap("[data-do=profile]")
+    expect(other.locator("#generateKey")).to_have_text("Replace recovery key")
+    other.tap("#generateKey")
+    other.wait_for_selector("#privateKey")
+    assert other.input_value("#privateKey") != key
+    other.tap("#closeProfile")
+    other.tap("[data-do=retire]")
+    with other.expect_response(lambda r: r.url.endswith("/farm") and r.request.method == "POST"):
+        other.tap("[data-do=end]")
+    expect(other.locator("#records")).to_contain_text("2")
+    first.reload()
+    expect(first.locator("#records")).to_contain_text("2")
+    expect(first.locator("#farmNumber")).to_have_text(farm)
+    other.tap("#profileButton")
+    with other.expect_navigation():
+        other.tap("#newGuest")
+    expect(other.locator("#result")).to_contain_text("Your first shift")
+    expect(other.locator("#farmNumber")).not_to_have_text(farm)
+    other.close()
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM_BIN"))
     errors = []
@@ -58,6 +103,8 @@ with sync_playwright() as p:
     expect(page.locator("#result")).to_contain_text("1 caught · +1 Squidly")
     page.tap("[data-do=history]")
     expect(page.locator("#sheet")).to_contain_text("#1 · Day 1 · Retired")
+    page.tap(".close")
+    check_linking(browser, page, errors)
     page.close()
 
     # Resume a pre-HQ save, vacuum the last zapped fly from the footer, then
@@ -80,6 +127,8 @@ with sync_playwright() as p:
     hold(page, 450, 540)
     page.wait_for_selector(".market", timeout=3000)
     fits(page)
+    page.tap("[data-do=profile]")
+    page.tap("#closeProfile")
     page.tap("[data-do=draw]")
     fits(page)
     page.tap("[data-do=pick-1]")
@@ -98,4 +147,4 @@ with sync_playwright() as p:
     expect(page.locator("[data-do=select-1]")).to_contain_text("1/4")
     assert not errors, errors
     browser.close()
-    print("Dung Ho touch, HQ, migration and shop checks passed")
+    print("Dung Ho touch, HQ, profile linking, migration and shop checks passed")

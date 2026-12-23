@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -68,5 +70,121 @@ func TestFarmProfiles(t *testing.T) {
 	other, _ := load(c2)
 	if string(saved.State) != `{"day":7}` || saved.Revision == first.Revision || string(other.State) != "null" {
 		t.Fatal("save was lost or leaked")
+	}
+
+	profile := func(c *http.Cookie, rev, action, key string, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		payload := fmt.Sprintf(`{"revision":%q,"action":%q,"key":%q}`, rev, action, key)
+		res := request("POST", "/farm/profile", payload, c, status)
+		if res.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("profile response may be cached")
+		}
+		if status != 200 && len(res.Result().Cookies()) != 0 {
+			t.Fatal("rejected switch changed browser session")
+		}
+		return res
+	}
+	generate := func(c *http.Cookie, rev, action string) string {
+		t.Helper()
+		w := profile(c, rev, action, "", 200)
+		var v struct{ Key string }
+		if json.Unmarshal(w.Body.Bytes(), &v) != nil || len(v.Key) != 39 {
+			t.Fatal("expected a grouped key")
+		}
+		return v.Key
+	}
+	profile(nil, saved.Revision, "generate", "", 403)
+	profile(c1, first.Revision, "generate", "", 409)
+	profile(c2, saved.Revision, "generate", "", 409)
+	key := generate(c1, saved.Revision, "generate")
+	profile(c1, saved.Revision, "generate", "", 409)
+	profile(c2, other.Revision, "restore", "invalid", 400)
+	if check, _ := load(c2); check.Player != other.Player {
+		t.Fatal("invalid key changed farm")
+	}
+	normalized := strings.ToLower(strings.ReplaceAll(key, "-", ""))
+	linked := profile(c2, other.Revision, "restore", normalized, 200).Result().Cookies()[0]
+	if linked.Value == c1.Value || linked.Value == c2.Value || !linked.HttpOnly {
+		t.Fatal("device needs its own fresh session")
+	}
+	mux = open()
+	second, _ := load(linked)
+	if !second.HasKey || second.Player != saved.Player || second.Revision != saved.Revision || string(second.State) != string(saved.State) {
+		t.Fatal("second device lost the shared save after reopening")
+	}
+	profile(c2, other.Revision, "guest", "", 409)
+	next := generate(linked, second.Revision, "replace")
+	if next == key {
+		t.Fatal("key was not rotated")
+	}
+	guest := profile(linked, second.Revision, "guest", "", 200).Result().Cookies()[0]
+	empty, _ := load(guest)
+	if empty.Player == saved.Player || empty.HasKey || string(empty.State) != "null" {
+		t.Fatal("guest inherited farm")
+	}
+	profile(guest, empty.Revision, "restore", key, 400)
+	restored := profile(guest, empty.Revision, "restore", next, 200).Result().Cookies()[0]
+	update := fmt.Sprintf(`{"revision":%q,"state":{"day":8}}`, saved.Revision)
+	request("POST", "/farm", update, linked, 409)
+	request("POST", "/farm", update, c1, 200)
+	request("POST", "/farm", update, restored, 409)
+	profile(restored, saved.Revision, "replace", "", 409)
+	if check, _ := load(restored); string(check.State) != `{"day":8}` || check.Player != saved.Player {
+		t.Fatal("progress did not reach linked session")
+	}
+}
+
+func TestLegacyFarmSessions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	old, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = old.Exec("CREATE TABLE farms (session BLOB PRIMARY KEY, revision TEXT NOT NULL, state BLOB NOT NULL)"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= 2; i++ {
+		digest := sha256.Sum256([]byte(fmt.Sprintf("device-%d", i)))
+		if _, err = old.Exec("INSERT INTO farms VALUES (?,?,?)", digest[:], fmt.Sprintf("rev-%d", i), []byte(fmt.Sprintf(`{"day":%d}`, i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+	db, err := openFarm(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for i := 1; i <= 2; i++ {
+		token := fmt.Sprintf("device-%d", i)
+		c := &http.Cookie{Value: token}
+		s, err := loadFarm(t.Context(), db, c)
+		if err != nil || c.Value != token || s.Revision != fmt.Sprintf("rev-%d", i) || s.HasKey || string(s.State) != fmt.Sprintf(`{"day":%d}`, i) {
+			t.Fatal("migration did not preserve existing farm", err)
+		}
+	}
+	if _, err = db.Exec("UPDATE farm_sessions SET expires=0 WHERE token=?", farmToken("device-1")); err != nil {
+		t.Fatal(err)
+	}
+	expired := &http.Cookie{Value: "device-1"}
+	s, err := loadFarm(t.Context(), db, expired)
+	if err != nil || expired.Value == "device-1" || string(s.State) != "null" {
+		t.Fatal("expired session retained access", err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err = openFarm(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	lost, err := loadFarm(t.Context(), db, &http.Cookie{Value: "device-1"})
+	if err != nil || string(lost.State) != "null" {
+		t.Fatal("migration replayed", err)
+	}
+	var count int
+	if err = db.QueryRow("SELECT COUNT(*) FROM farms WHERE revision IN ('rev-1','rev-2')").Scan(&count); err != nil || count != 2 {
+		t.Fatal("expiry removed an existing save", err)
 	}
 }

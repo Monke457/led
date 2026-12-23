@@ -27,6 +27,7 @@
       </header>
       <div id="home">
         <section class="farmhouse" aria-label="Farmhouse">
+          <button id="profileButton" disabled><i data-icon="key"></i>Profile</button>
           <div id="start">
             <button id="go" class="green" disabled><i data-icon="play"></i><span>Start run</span></button>
           </div>
@@ -81,6 +82,42 @@
       <div id="hint">Hold &amp; glide slowly to catch flies. Scoop manure to slow the swarm.</div>
     </main>
     <dialog aria-labelledby="heading"><div id="sheet"></div></dialog>
+    <dialog id="profileDialog" aria-labelledby="farmNumber">
+      <div class="row">
+        <h3 id="farmNumber"></h3>
+        <button class="close" id="closeProfile" aria-label="Close profile" data-icon="close"></button>
+      </div>
+      <div class="keyCard">
+        <b><i data-icon="key"></i> Recovery key</b>
+        <p id="keyHint"></p>
+        <button id="generateKey" class="yellow"></button>
+        <div id="keyOutput" hidden>
+          <textarea
+            id="privateKey"
+            aria-label="Your recovery key"
+            rows="2"
+            spellcheck="false"
+            readonly
+          ></textarea>
+          <button id="copyKey" class="yellow">Copy key</button>
+        </div>
+      </div>
+      <form id="restoreProfile">
+        <label for="restoreKey">Link this device to another farm</label>
+        <p>Enter that farm’s key. Play on one device at a time.</p>
+        <input
+          id="restoreKey"
+          type="password"
+          placeholder="Paste recovery key"
+          maxlength="80"
+          autocomplete="off"
+          required
+        />
+        <button class="green">Restore farm</button>
+      </form>
+      <div id="profileMessage" role="status"></div>
+      <button id="newGuest">Start a new guest farm</button>
+    </dialog>
     <noscript>Dung Ho! needs JavaScript to run.</noscript>
   </body>
 </html>

@@ -53,11 +53,35 @@ run count and best day. Detailed history begins with HQ. An in-progress
 run starts its log with the saved day's counters and is marked partial.
 Vacuum history starts with the highest model in the saved run.
 
-Each anonymous farm uses its own browser cookie, renewed for a year on load.
-Use the same browser and hostname. Switching between localhost and the LAN
-name, clearing cookies or leaving a private session can leave you on a new
-farm. There is no recovery key or offline simulation. All currencies are
-earned in-game. Progress is client reported and intended for casual LAN play.
+## Link a phone and laptop
+
+1. On the device with your progress, open **Farm HQ → Profile → Create recovery key**.
+   You can also open **Farm profile** while paused or **Profile** in the farm shop.
+2. Save the key somewhere private. It appears once. Anyone with the key can
+   use this farm. The farm number alone cannot restore it.
+3. Open Dung Ho on the other device using the same Breadlab server. If you
+   want to keep its current farm too, create and save a separate key for it first.
+4. Open **Profile**, paste the first farm’s key and choose **Restore farm**.
+   Check that both devices show the same farm number. Each browser now has
+   its own session for the shared save.
+
+Pause before switching devices and refresh the destination page if it was
+already open. Play on one device at a time. If another device has saved
+since you loaded the page, reload to pick up the latest checkpoint.
+
+- **Replace recovery key** stops future restores with the old key. Devices
+  already linked stay connected. You can replace a lost key on any linked device.
+- **Start a new guest farm** switches this browser and its tabs to a fresh
+  farm. Progress stays separate. Keep your key to return to the old farm.
+- Browser sessions renew for one year each time you load the farm. You can
+  restore after clearing cookies or changing between the IP and hostname.
+  Without a key or a linked browser you can lose access.
+- On first launch after this update, the server migrates existing farms and
+  cookies automatically. Keep using the same database. Back it up with the
+  server stopped before upgrading. A recovery key cannot replace a lost database.
+- The database stores hashes of the session tokens and recovery keys.
+  Dung Ho and Critter have separate profiles. Progress is client reported
+  and intended for casual LAN play. There is no offline simulation.
 
 ## Checks
 
@@ -70,7 +94,7 @@ node --test tests/dungho_test.mjs
 python3 -m unittest discover -s tests
 ```
 
-For the optional touch and shop checks, start the game, then run
+For the optional touch, profile linking and shop checks, start the game, then run
 `python3 tests/dungho_browser_smoke.py` with Playwright and Chromium
 installed. Set `CHROMIUM_BIN` or `DUNGHO_URL` to override the defaults.
 The checks create disposable farm profiles.

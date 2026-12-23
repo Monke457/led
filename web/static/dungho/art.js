@@ -105,6 +105,7 @@ export const pile = svg(
  ${p('M18 55L29 56M27 39L35 38M44 21L49 19', 'none', 'stroke="#e79850" stroke-width="5"')}`,
 )
 export const icons = {
+  key: p('M24 28A14 14 0 1 1 30 22L45 37V44H36V39H30V34H25Z', '#ffbe27') + e(14, 13, 4, 4, cream),
   coin:
     e(24, 24, 20, 20, '#ed8c14') +
     e(24, 22, 17, 17, '#ffd33a', 'stroke="#ab4e18" stroke-width="2"') +

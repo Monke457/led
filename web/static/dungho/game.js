@@ -1,9 +1,10 @@
+import { setupProfile } from './profile.js'
 import * as G from './sim.js'
 import { cow, bug, vacuum, pile, icon } from './art.js'
 import * as sound from './audio.js'
 
 const $ = (id) => document.getElementById(id),
-  dialog = document.querySelector('dialog')
+  dialog = $('sheet').closest('dialog')
 const canvas = $('canvas'),
   ctx = canvas.getContext('2d')
 const regular = new Intl.NumberFormat('en', { maximumFractionDigits: 1 })
@@ -17,7 +18,7 @@ let s,
   revision,
   paused = false,
   stopped = false,
-  saving = false,
+  saving,
   dirty = false,
   chosen,
   view = 'help'
@@ -47,16 +48,19 @@ $('flyIcon').innerHTML = bug(1)
 $('mascot').innerHTML = bug(1)
 function stop(message) {
   stopped = true
+  $('profileDialog').close()
   release()
   popup('Farm offline', `<p>${message}</p><button onclick="location.reload()">Reload farm</button>`)
 }
 // Only one snapshot is in flight. Coalesce bursts of shop actions into the
 // latest state and use the new revision for the next write.
-async function save() {
+function save() {
   if (!s || stopped) return
   dirty = true
-  if (saving) return
-  saving = true
+  if (!saving) saving = flushSaves()
+  return saving
+}
+async function flushSaves() {
   try {
     while (dirty) {
       dirty = false
@@ -67,14 +71,14 @@ async function save() {
         keepalive: true,
       })
       if (res.status === 409)
-        return stop('This save changed in another tab. Reload to pick up the latest run.')
+        return stop('This save changed in another tab or device. Reload to pick up the latest run.')
       if (!res.ok) throw Error()
       revision = (await res.json()).revision
     }
   } catch {
     stop('Could not save. Reload to return to your last checkpoint.')
   } finally {
-    saving = false
+    saving = undefined
   }
 }
 async function load() {
@@ -84,6 +88,10 @@ async function load() {
     const data = await res.json()
     revision = data.revision
     s = G.restore(data.state)
+    setupProfile(data, async () => {
+      await saving
+      return stopped ? null : revision
+    })
     refresh()
     if (s.phase === 'live') {
       pause()
@@ -410,11 +418,11 @@ function guide() {
  ${line(icon('coin'), 'Milk money', 'Each cow pays every second. Milk prices climb daily. Buy vacuums or draw three cows and pick one. At six, swap one out.')}
  ${line(icon('squid'), 'Squidlies', 'Catch flies to earn Squidlies. Spend them on permanent gear in the workshop at Farm HQ.')}
  ${line(bug(9), 'Royal visit', 'Keep three different rarities in one herd to summon a Gilded Flyking at dawn.')}
- <p>Best day ${m.best} · ${m.runs} runs · Autosaves in this browser’s farm on the server.</p>`
+ <p>Best day ${Number(m.best)} · ${Number(m.runs)} runs · Autosaves in this browser’s farm on the server.</p>`
       : view === 'herd'
         ? `${s.phase === 'shop' || s.phase === 'live' ? '<h4>Your herd</h4>' + s.herd.map((id) => line(cow(id), G.breeds[id].name, G.perks[G.breeds[id].perk])).join('') : ''}
- <h4>${unlocked(m)}/30 unlocked · ${m.seen.length} raised</h4><p>Reach the listed day once to add a breed to all future cattle draws.</p><div class="cards">${G.breeds.map((b) => `<div class="card" style="background:${b.day <= m.best ? G.colours[b.tier] : '#e2d0b3'}">${b.day <= m.best ? cow(b.id) + trait(b) + (m.seen.includes(b.id) ? '<small>✓ Raised</small>' : '<small>In draws</small>') : `Day ${b.day}<small>${G.tiers[b.tier]}</small>${b.name}`}</div>`).join('')}</div>`
-        : `<p>${m.caught.length} of 10 species caught. Larger flies resist suction but pay more.</p>` +
+ <h4>${unlocked(m)}/30 unlocked · ${Number(m.seen.length)} raised</h4><p>Reach the listed day once to add a breed to all future cattle draws.</p><div class="cards">${G.breeds.map((b) => `<div class="card" style="background:${b.day <= m.best ? G.colours[b.tier] : '#e2d0b3'}">${b.day <= m.best ? cow(b.id) + trait(b) + (m.seen.includes(b.id) ? '<small>✓ Raised</small>' : '<small>In draws</small>') : `Day ${b.day}<small>${G.tiers[b.tier]}</small>${b.name}`}</div>`).join('')}</div>`
+        : `<p>${Number(m.caught.length)} of 10 species caught. Larger flies resist suction but pay more.</p>` +
           G.flies
             .map((f) =>
               line(
@@ -443,7 +451,7 @@ function home() {
     .map(([label, value]) => `<div><b>${money(value)}</b><small>${label}</small></div>`)
     .join('')
   $('result').innerHTML = recent
-    ? `<b>${recent.outcome === 'swarmed' ? 'Swarmed!' : 'Run ended'} · Day ${recent.day}</b><span>${recent.catches} caught · +${squidText(recent.earned)}${recent.partial ? ' (partial)' : ''}</span>`
+    ? `<b>${recent.outcome === 'swarmed' ? 'Swarmed!' : 'Run ended'} · Day ${Number(recent.day)}</b><span>${Number(recent.catches)} caught · +${squidText(recent.earned)}${recent.partial ? ' (partial)' : ''}</span>`
     : `<b>${m.runs ? 'Welcome back!' : 'Your first shift'}</b><span>Catch flies, earn coins and grow your herd.</span>`
   const shelf = (key, art, name, sub) =>
     btn(key, `<i>${art}</i><div>${name}<small>${sub}</small></div>`, 'tile ' + key)
@@ -455,8 +463,8 @@ function home() {
       available ? 'Upgrade ready' : skills + '/' + G.skills.length + ' owned',
     ),
     shelf('herd', cow(0), 'Cow book', unlocked(m) + '/' + G.breeds.length + ' unlocked'),
-    shelf('gear', vacuum(m.bestVac), 'Vacuums', m.bestVac + 1 + '/' + G.vacs.length + ' used'),
-    shelf('flies', bug(2), 'Fly files', m.caught.length + '/' + G.flies.length + ' caught'),
+    shelf('gear', vacuum(m.bestVac), 'Vacuums', Number(m.bestVac) + 1 + '/' + G.vacs.length + ' used'),
+    shelf('flies', bug(2), 'Fly files', Number(m.caught.length) + '/' + G.flies.length + ' caught'),
   ].join('')
   $('go').querySelector('span').textContent = m.runs ? 'New run' : 'Start run'
 }
@@ -468,12 +476,12 @@ function historyLog() {
     <p>${money(t.catches)} flies caught · ${money(t.scooped)} piles scooped</p>
     ${earlierRuns || history.some((r) => r.partial) ? '<p>Totals start with Farm HQ. Earlier saves kept your run count and best day. Runs already underway include the saved day and later days.</p>' : ''}
     <h4>Last 10 runs</h4>
-    ${history.length ? history.map((r) => line(vacuum(r.vac), `#${r.number} · Day ${r.day} · ${r.outcome === 'swarmed' ? 'Swarmed' : 'Retired'}`, `${r.partial ? 'Partial · ' : ''}${r.catches} flies · +${squidText(r.earned)} · ${money(r.banked)} coins<br>${G.vacs[r.vac].name} · ${r.herd.map((i) => G.breeds[i].name).join(', ')}`)).join('') : '<p>Finish your first run to record it here.</p>'}`,
+    ${history.length ? history.map((r) => line(vacuum(r.vac), `#${Number(r.number)} · Day ${Number(r.day)} · ${r.outcome === 'swarmed' ? 'Swarmed' : 'Retired'}`, `${r.partial ? 'Partial · ' : ''}${Number(r.catches)} flies · +${squidText(r.earned)} · ${money(r.banked)} coins<br>${G.vacs[r.vac].name} · ${r.herd.map((i) => G.breeds[i].name).join(', ')}`)).join('') : '<p>Finish your first run to record it here.</p>'}`,
     true,
   )
 }
 function gear() {
-  const n = s.meta.bestVac
+  const n = Number(s.meta.bestVac)
   popup(
     'Vacuum shed',
     `<p>You’ve used ${n + 1} of 20 vacuums. Each run starts with the Crumb Snatcher.</p>` +
@@ -504,7 +512,7 @@ function workshop(selected) {
   popup(
     'Workshop',
     `<div class="summary">${price(m.squidlies, 'squid')} ${G.squidLabel(m.squidlies)} · Permanent gear</div>
-    <div class="tools">${G.skills.map(([label, , ranks], i) => btn('select-' + i, `<i>${art[i]}</i><span>${label}</span><small>${m.skills[i]}/${ranks.length}</small>`, i === selected ? 'yellow' : '')).join('')}</div>
+    <div class="tools">${G.skills.map(([label, , ranks], i) => btn('select-' + i, `<i>${art[i]}</i><span>${label}</span><small>${Number(m.skills[i])}/${ranks.length}</small>`, i === selected ? 'yellow' : '')).join('')}</div>
     <div class="detail"><b>${name}</b><p>${desc}</p>
     ${amount ? btn('skill-' + selected, `Upgrade · ${price(amount, 'squid')}`, 'green wide', amount > m.squidlies) : '<b>Fully upgraded!</b>'}</div>`,
     true,
@@ -518,10 +526,10 @@ function shop() {
   const extra = G.breeds.filter((b) => b.day === s.day + 1 && b.day > s.meta.best)
   const royal = new Set(s.herd.map((id) => G.breeds[id].tier)).size >= 3
   popup(
-    `Day ${s.day} cleared!`,
+    `Day ${Number(s.day)} cleared!`,
     `
-    <div class="summary"><span>${s.catch} caught</span><span>+${squidText(s.earned)}</span><span>+${money(Math.floor(s.bank + 1e-6))} coins</span></div>
-    <div class="shopBar"><b>Farm shop</b>${price(s.coins)}</div>
+    <div class="summary"><span>${Number(s.catch)} caught</span><span>+${squidText(s.earned)}</span><span>+${money(Math.floor(s.bank + 1e-6))} coins</span></div>
+    <div class="shopBar"><b>Farm shop</b>${btn('profile', 'Profile', 'shopProfile')}${price(s.coins)}</div>
     <div class="goods">
     ${
       v
@@ -533,11 +541,11 @@ function shop() {
           )
         : line(vacuum(19), 'Gravity Well', 'Fully upgraded. Mind the furniture.')
     }
-    ${line(cow(0), 'Cattle draw', `Pick 1 of 3 · ${s.herd.length}/6 stalls<br>${s.herd.length === 6 ? 'Swap a cow' : 'Grow your herd'}`, btn('draw', price(a.roll), 'yellow', s.coins < a.roll))}
+    ${line(cow(0), 'Cattle draw', `Pick 1 of 3 · ${Number(s.herd.length)}/6 stalls<br>${s.herd.length === 6 ? 'Swap a cow' : 'Grow your herd'}`, btn('draw', price(a.roll), 'yellow', s.coins < a.roll))}
     </div>
-    <div class="row herdLine"><div>+${money(a.rate)}/s · ${s.piles} ${s.piles === 1 ? 'pile' : 'piles'}<div class="desc">${royal ? 'Flyking summoned!' : '3 rarities summon a Flyking'}</div></div>${btn('herd', 'Herd')}</div>
+    <div class="row herdLine"><div>+${money(a.rate)}/s · ${Number(s.piles)} ${s.piles === 1 ? 'pile' : 'piles'}<div class="desc">${royal ? 'Flyking summoned!' : '3 rarities summon a Flyking'}</div></div>${btn('herd', 'Herd')}</div>
     ${extra.length ? `<div class="coming">Coming up · ${extra.map((b) => b.name).join(', ')}</div>` : ''}
-    ${btn('next', 'Start day ' + (s.day + 1), 'wide green')}`,
+    ${btn('next', 'Start day ' + (Number(s.day) + 1), 'wide green')}`,
     false,
     'market',
   )
@@ -560,8 +568,8 @@ function pause() {
   release()
   popup(
     'Taking five',
-    `<p>Day ${s.day} · ${s.catch} caught · ${squidText(s.earned)} earned today</p>
- ${btn('close', 'Resume', 'wide green')}${btn('help', 'Field guide', 'wide')}${btn('retire', 'End run', 'wide')}`,
+    `<p>Day ${Number(s.day)} · ${Number(s.catch)} caught · ${squidText(s.earned)} earned today</p>
+ ${btn('close', 'Resume', 'wide green')}${btn('help', 'Field guide', 'wide')}${btn('profile', 'Farm profile', 'wide')}${btn('retire', 'End run', 'wide')}`,
   )
 }
 function close() {
@@ -587,6 +595,7 @@ $('hq').onclick = dialog.onclick = (ev) => {
     return guide()
   }
   if (action === 'close') return close()
+  if (action === 'profile') return $('profileButton').click()
   if (action === 'history') return historyLog()
   if (action === 'gear') return gear()
   if (action === 'workshop') return workshop()
@@ -686,6 +695,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !dialog.open && s?.phase === 'live') {
     e.preventDefault()
     pause()
+    save()
   }
 })
 window.addEventListener('resize', () => {

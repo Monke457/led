@@ -4,11 +4,11 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
-	"encoding/base32"
 	"encoding/json"
 	"errors"
-	"strings"
 	"time"
+
+	"github.com/Monke457/led/internal/recovery"
 )
 
 const SessionLifetime = 365 * 24 * time.Hour
@@ -76,7 +76,7 @@ func (s *Store) Session(token string) (*Store, error) {
 
 // Join creates an independent browser session. Only an explicit new guest
 // request can create a player. Invalid recovery keys never fall back to a guest.
-func (s *Store) Join(oldToken string, recovery *string) (*Store, string, error) {
+func (s *Store) Join(oldToken string, restoreKey *string) (*Store, string, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return nil, "", err
@@ -87,7 +87,7 @@ func (s *Store) Join(oldToken string, recovery *string) (*Store, string, error) 
 		return nil, "", err
 	}
 	var id int64
-	if recovery == nil {
+	if restoreKey == nil {
 		raw, _ := json.Marshal(Fresh())
 		res, e := tx.Exec("INSERT INTO players(data) VALUES(?)", string(raw))
 		if e != nil {
@@ -95,8 +95,7 @@ func (s *Store) Join(oldToken string, recovery *string) (*Store, string, error) 
 		}
 		id, err = res.LastInsertId()
 	} else {
-		key := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(*recovery), "-", ""))
-		err = tx.QueryRow("SELECT id FROM players WHERE recovery=?", digest(key)).Scan(&id)
+		err = tx.QueryRow("SELECT id FROM players WHERE recovery=?", recovery.Digest(*restoreKey)).Scan(&id)
 	}
 	if err != nil {
 		return nil, "", err
@@ -135,17 +134,10 @@ func (s *Store) LegacyKey() (string, error) {
 }
 
 func (s *Store) RotateKey() (string, error) {
-	var secret [20]byte
-	if _, err := rand.Read(secret[:]); err != nil {
+	key := recovery.New()
+	_, err := s.db.Exec("UPDATE players SET recovery=? WHERE id=?", recovery.Digest(key), s.player)
+	if err != nil {
 		return "", err
 	}
-	key := base32.StdEncoding.EncodeToString(secret[:])
-	if _, err := s.db.Exec("UPDATE players SET recovery=? WHERE id=?", digest(key), s.player); err != nil {
-		return "", err
-	}
-	parts := make([]string, 0, 8)
-	for i := 0; i < len(key); i += 4 {
-		parts = append(parts, key[i:i+4])
-	}
-	return strings.Join(parts, "-"), nil
+	return key, nil
 }

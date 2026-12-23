@@ -2,10 +2,8 @@ package server
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"time"
 
@@ -20,9 +18,7 @@ func openFarm(path string) (*sql.DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS farms (
- session BLOB PRIMARY KEY, revision TEXT NOT NULL, state BLOB NOT NULL)`)
-	if err != nil {
+	if err = initFarms(db); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -30,6 +26,8 @@ func openFarm(path string) (*sql.DB, error) {
 }
 
 type farmSave struct {
+	Player   int64           `json:"player"`
+	HasKey   bool            `json:"hasKey"`
 	Revision string          `json:"revision"`
 	State    json.RawMessage `json:"state"`
 }
@@ -41,7 +39,7 @@ func farmCookie(r *http.Request) *http.Cookie {
 	if c.Secure {
 		c.Name = "__Host-dungho_session"
 	}
-	c.MaxAge = int((365 * 24 * time.Hour) / time.Second)
+	c.MaxAge = int(farmLifetime / time.Second)
 	if old, err := r.Cookie(c.Name); err == nil {
 		c.Value = old.Value
 	}
@@ -56,19 +54,11 @@ func (app *webApp) dungMux(db *sql.DB) http.Handler {
 			http.Error(w, "template error", 500)
 		}
 	})
+	m.HandleFunc("POST /farm/profile", farmProfile(db))
 	m.HandleFunc("GET /farm", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		c := farmCookie(r)
-		key := sha256.Sum256([]byte(c.Value))
-		var s farmSave
-		err := db.QueryRowContext(r.Context(), "SELECT revision,state FROM farms WHERE session=?", key[:]).Scan(&s.Revision, &s.State)
-		if errors.Is(err, sql.ErrNoRows) {
-			c.Value = rand.Text()
-			key = sha256.Sum256([]byte(c.Value))
-			s.Revision = rand.Text()
-			s.State = json.RawMessage("null")
-			_, err = db.ExecContext(r.Context(), "INSERT INTO farms VALUES (?,?,?)", key[:], s.Revision, []byte(s.State))
-		}
+		s, err := loadFarm(r.Context(), db, c)
 		if err != nil {
 			http.Error(w, "Save unavailable", 500)
 			return
@@ -90,9 +80,10 @@ func (app *webApp) dungMux(db *sql.DB) http.Handler {
 			http.Error(w, "Invalid save", 400)
 			return
 		}
-		key := sha256.Sum256([]byte(c.Value))
+		key := farmToken(c.Value)
 		next := rand.Text()
-		result, err := db.ExecContext(r.Context(), "UPDATE farms SET revision=?,state=? WHERE session=? AND revision=?", next, []byte(s.State), key[:], s.Revision)
+		result, err := db.ExecContext(r.Context(), `UPDATE farms SET revision=?,state=? WHERE
+ id=(SELECT farm FROM farm_sessions WHERE token=? AND expires>?) AND revision=?`, next, []byte(s.State), key, time.Now().Unix(), s.Revision)
 		if err != nil {
 			http.Error(w, "Save failed", 500)
 			return
