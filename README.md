@@ -20,6 +20,11 @@ All three share the existing Go module, web server package and assets.
 
 Critter Chaos and Sloppy Jalopy remain independent of the physical LED matrix.
 
+For a TV on another home network see [temporary game sharing](docs/home-network.md).
+Run `go run ./cmd/breadlab -led-addr=""` for a games-only laptop. In a second
+terminal run `python3 scripts/share_games.py --tv-only` for the race by IP,
+or `python3 scripts/share_games.py` for both games over HTTPS with mDNS.
+
 Run this from the repository root:
 
 ```sh

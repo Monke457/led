@@ -15,7 +15,7 @@ The combined launcher also includes Sloppy Jalopy on 8091 by default. To disable
 `go run ./cmd/breadlab -rally-addr=""`. Use only one launcher at a time.
 
 1. Try http://localhost:8091/ on your laptop. Press Enter, hold W and use Q to jump. F11 goes fullscreen on desktop.
-2. Open https://jalopy.home.arpa/ on the TV on the same home Wi-Fi. Avoid guest Wi-Fi with client isolation.
+2. Open the address printed by the sharing script on the TV on the same home Wi-Fi. Avoid guest Wi-Fi with client isolation.
 3. For direct play, pair all pads to the display device. Open Pads, press a button on each and check that three separate rows respond. Players follow browser gamepad index order. Recheck after reconnecting. Use Remap to bind eight inputs for each player. Release all buttons and centre the stick between prompts. Sideways Joy-Cons may need SL and SR, and two stick directions for tilt. Use distinct buttons. The browser must report three separate devices. Some systems merge Joy-Cons. Motion controls are not required.
 4. If the TV browser lacks gamepad support or blocks it on HTTP, pair to the laptop instead. Open http://localhost:8091/?relay on the laptop, leave it foreground and keep the normal race page on the TV. Use one relay tab only. Laptop keyboard and pads now drive the TV. In the relay, Enter starts and Esc pauses or backs out on the TV. Remap locally on the relay if needed. Very short taps may be missed on slow networks.
 5. If the TV cannot render smoothly or support EventSource, use the laptop browser over HDMI with Bluetooth pads paired to the laptop. Close the relay when playing directly.

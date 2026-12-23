@@ -8,3 +8,5 @@
 /critter-chaos/*.db*
 
 /breadlab
+/guests.db*
+__pycache__/

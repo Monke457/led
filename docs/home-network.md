@@ -1,49 +1,91 @@
-# Share Breadlab over home Wi-Fi
+# Share games from a Linux laptop
 
-This example hosts all three apps on the Linux laptop. The LED page controls
-the laptop's virtual display by default. For physical LEDs, run the LED proxy
-block on the Pi with its own reserved address and local LED backend instead.
-Point only the LED record at the Pi and restrict its standalone listener too.
+The laptop runs the games. The matrix Pi keeps its own `cmd/led` and Caddy.
+Neither the Pi nor access to the router is required for temporary sharing.
+Use a trusted, non-isolated home Wi-Fi network. The laptop must stay awake.
 
-1. Reserve an IPv4 address for the laptop in the router. Use `ip -4 route`
-   to identify the connected home subnet. Replace both sample addresses in
-   [Caddyfile.example](Caddyfile.example). Keep the firewall restricted to
-   the home network profile and subnet, allowing inbound TCP 443 there only.
-   Keep direct backend ports closed to the network. Do not forward router
-   ports or publish a tunnel. Stop the proxy when away from home because
-   other Wi-Fi networks can reuse the same addresses.
-2. Add three local A records in the router pointing at that reserved address.
-   If the router lacks local records, use an always-on LAN resolver such as
-   dnsmasq on the Pi and advertise it via DHCP. Example dnsmasq entries:
+## Quick TV setup
 
-   ```ini
-   host-record=led.home.arpa,192.168.1.50
-   host-record=critter.home.arpa,192.168.1.50
-   host-record=jalopy.home.arpa,192.168.1.50
-   ```
+Install Caddy 2 and Python 3.9+ on the laptop. From the repository root,
+start the race in one terminal and share it in a second terminal.
 
-   Clients must use that resolver. Some private DNS settings bypass it.
-3. Run `go run ./cmd/breadlab` with the usual LED environment. For guests
-   add `-critter-db ./guests.db` to keep your personal save separate.
-4. Check for an existing HTTPS service with `sudo ss -ltnp 'sport = :443'`.
-   Reuse its hostname routing and certificates if possible. Each certificate
-   must cover its new name. Keep authentication on LED only. If using Caddy,
-   merge the example into your configuration, keeping global options together.
-   Validate the edited file with `caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile`
-   before starting or reloading the service. The example assumes Caddy sees
-   the client directly. A second proxy would change the source address it sees.
-5. For `tls internal`, verify and trust the Caddy instance's public root
-   certificate on each client. Never copy the private key. Check TV support
-   first. If the TV cannot trust a private CA, use a domain you own with
-   local DNS records and a publicly trusted certificate via DNS validation.
-   This requires different hostnames. Keep the apps private.
+```sh
+go run ./cmd/reelrally
+```
 
-## Check the result
+```sh
+python3 scripts/share_games.py --tv-only
+```
 
-From the phone on home Wi-Fi, open https://led.home.arpa/ in a private tab.
-Expect a login challenge. Open https://critter.home.arpa/ and
-https://jalopy.home.arpa/ without a login. Test a game action with a disposable
-save and try the controller relay. Direct access to the laptop IP on 8080,
-8090 and 8091 should fail from the phone. Check the firewall from a separate
-guest network using the destination IP as well, since DNS failure alone
-does not prove that access is blocked.
+Open the printed http:// address on the TV. This is an opt-in unencrypted
+race-only connection by IPv4, with no certificate or DNS setup. Caddy binds
+the Wi-Fi address on 8091 while Go listens on 127.0.0.1:8091. For controllers
+paired to the laptop, open http://localhost:8091/?relay there and leave the
+tab in the foreground. See [controls](reelrally.md). Anyone on the permitted
+subnet can send inputs. Ctrl+C in the sharing terminal ends LAN access.
+
+## HTTPS with friendly names
+
+Use these commands instead of the two above. Keep one copy of each game
+running. Install the Avahi daemon and utilities on the laptop and ensure
+the daemon is running. On Debian-based systems the packages are
+`avahi-daemon` and `avahi-utils`.
+
+```sh
+# Terminal 1. A separate guest save protects your usual Starbits.
+go run ./cmd/breadlab -led-addr="" -critter-db ./guests.db
+
+# Terminal 2
+python3 scripts/share_games.py
+```
+
+The script advertises https://critter.local/ and https://jalopy.local/
+via multicast DNS and starts a foreground Caddy proxy. There are no changes
+to system DNS, system Caddy configuration or router settings. Clients must
+support mDNS and allow multicast on this network. If 443 is occupied or
+requires elevated privileges, use `--port 8443` and the printed URLs.
+Run as your normal user. Use `--print-config` to inspect the Caddyfile.
+
+Caddy creates local certificates. The laptop user running Caddy normally
+has the public root at
+`~/.local/share/caddy/pki/authorities/local/root.crt` (or under XDG_DATA_HOME).
+Check its SHA-256 fingerprint on the laptop before trusting it on a client.
+The script disables automatic trust installation. The Pi or a system Caddy
+service may use a different CA. Never distribute a private key. If a TV
+cannot trust this root or resolve .local, use the TV setup above.
+
+## Network restrictions
+
+- Check `ip -br -4 addr` and pick the home Wi-Fi interface with e.g.
+  `--interface wlp2s0` if multiple private addresses exist. The script
+  requires a single matching RFC 1918 subnet. It monitors the selected
+  address and stops if it disappears. Stop sharing before leaving home.
+  A subnet alone does not identify a trusted network.
+- Keep the firewall scoped to home Wi-Fi. Allow the chosen TCP port from
+  the home subnet and multicast DNS (UDP 5353) for friendly names.
+  Do not forward router ports. Avoid guest Wi-Fi with client isolation.
+- Caddy checks the direct peer. Keep the Go defaults and do not put a
+  tunnel or another proxy in front of this setup. The TV option exposes
+  only the race. The HTTPS option also allows changes to the shared save.
+- Verify both games open without a login and /admin returns 404.
+  In HTTPS mode the raw laptop IP on ports 8090 and 8091 should be
+  unreachable from another device. The Pi LED login should be unchanged.
+
+## Optional permanent DNS
+
+For clients without mDNS, reserve the laptop's IPv4 address in the router.
+If it supports local DNS records, point critter.home.arpa and jalopy.home.arpa
+at that address. Otherwise use a LAN resolver advertised via DHCP. Example
+dnsmasq records on an existing resolver follow.
+
+```ini
+host-record=critter.home.arpa,192.168.1.50
+host-record=jalopy.home.arpa,192.168.1.50
+```
+
+Use [Caddyfile.example](Caddyfile.example) on the laptop instead of the
+temporary script. Replace both sample addresses, merge with any existing
+Caddy configuration and validate with
+`caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile` before
+reloading. If adding led.home.arpa, point that name at the Pi and add the
+hostname to the Pi's own HTTPS configuration. Keep its authentication.
