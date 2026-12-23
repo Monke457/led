@@ -158,7 +158,7 @@ function refresh() {
   if (live) {
     let tip =
       navigator.maxTouchPoints > 0
-        ? 'Hold below flies. Drag onto the meter to reach the rug.'
+        ? 'Hold below flies. Drag here to reach the rug.'
         : 'Hold & glide slowly to catch flies.'
     if (s.day > 1)
       tip =
@@ -211,11 +211,17 @@ function release() {
   sound.hum(false)
 }
 // Work in CSS pixels first, so touch separation stays consistent across
-// device densities. Allow the drag to continue into the status bar.
-const grip = $('room')
+// device densities. The hint strip below the room also accepts touches so
+// players can start a drag under a fly on the rug.
+const grip = $('boards')
 function aim(ev) {
   const r = canvas.getBoundingClientRect()
-  const offset = ev.pointerType === 'touch' ? Math.min(62, r.height * 0.27) : 0
+  // On short landscape screens, allow the nozzle to reach the lowest
+  // fly (552 of 600) before the finger reaches the bottom of the hint.
+  const offset =
+    ev.pointerType === 'touch'
+      ? Math.min(62, r.height * 0.27, $('hint').clientHeight + r.height * 0.08 - 4)
+      : 0
   target = {
     offset,
     scaleX: 900 / r.width,
@@ -227,7 +233,8 @@ function aim(ev) {
 }
 grip.onpointerdown = (ev) => {
   if (stopped || !s || s.phase !== 'live' || paused || target || ev.button !== 0) return
-  if (ev.pointerType !== 'touch' && ev.target !== canvas) return
+  const belowRoom = ev.target === $('hint') || ev.target === $('room')
+  if (ev.target !== canvas && !(ev.pointerType === 'touch' && belowRoom)) return
   grip.setPointerCapture(ev.pointerId)
   aim(ev)
   nozzle.x = target.x
@@ -441,10 +448,10 @@ function guide() {
   const content =
     view === 'help'
       ? `<p>Keep your living room fly-free for ${G.duration} seconds, then vacuum up the stragglers to bank your milk money.</p>
- ${line(vacuum(s.vac), 'Hold to vacuum', 'On touchscreens, hold below a fly. The nozzle sits above your thumb. Drag onto the swarm bar for low flies. With a mouse, aim directly. Fast sweeps spook flies.')}
+ ${line(vacuum(s.vac), 'Hold to vacuum', 'On touchscreens, hold below a fly. The nozzle sits above your thumb. Drag just below the room for low flies. With a mouse, aim directly. Fast sweeps spook flies.')}
  ${line(bug(2), 'Incoming!', 'Flies dart in from the window, sides and rug. Follow the streaks and catch them when they slow down. Each day they arrive faster and resist suction more. From day 3, the last 8 seconds bring 50% more flies.')}
  ${line(pile, 'The poop dilemma', 'More manure hatches more flies. Scoop to reduce the pressure or leave it for extra Squidlies. Manure carries over.')}
- ${line(bug(1), 'Watch the meter', `At ${G.stats(s).cap} live flies you have ${G.stats(s).grace}s to get below the limit. Dead flies on the rug are safe.`)}
+ ${line(bug(1), 'Watch the meter', `The room flashes red at 80% of the swarm bar. At ${G.stats(s).cap} live flies you have ${G.stats(s).grace}s to get below the limit. Dead flies on the rug are safe.`)}
  ${line(icon('coin'), 'Milk money', 'Each cow pays every second. Milk prices climb daily. Buy vacuums or draw three cows and pick one. At six, swap one out.')}
  ${line(icon('squid'), 'Squidlies', 'Catch flies to earn Squidlies. Spend them on permanent gear in the workshop at Farm HQ.')}
  ${line(bug(9), 'Royal visit', 'Keep three different rarities in one herd to summon a Gilded Flyking at dawn.')}

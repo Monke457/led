@@ -151,14 +151,14 @@ export const skills = [
   [
     'Bug zapper',
     'Drops a stunned fly on the rug every 3 / 1.5 / 1 seconds. Vacuum up the loot.',
-    [240, 1800, 9600],
+    [1200, 1800, 9600],
   ],
-  ['Room to breathe', 'Swarm limit +3 per rank.', [80, 480, 2400, 9600]],
-  ['Silencer', 'Flies spook 20% less easily per rank.', [110, 850, 5100]],
-  ['Cow magnet', 'Start with 40 more coins per rank.', [130, 700, 3300, 12000]],
-  ['Bellows', 'Permanent suction +20% per rank.', [180, 900, 4200, 15000]],
-  ['Compost club', 'Scoops clear one extra pile per rank.', [100, 750, 4500]],
-  ['Fly miles', 'Squidlies +20% per rank.', [320, 2400, 12000]],
+  ['Room to breathe', 'Swarm limit +3 per rank.', [280, 480, 2400, 9600]],
+  ['Silencer', 'Flies spook 20% less easily per rank.', [520, 850, 5100]],
+  ['Cow magnet', 'Start with 40 more coins per rank.', [600, 700, 3300, 12000]],
+  ['Bellows', 'Permanent suction +20% per rank.', [720, 900, 4200, 15000]],
+  ['Compost club', 'Scoops clear one extra pile per rank.', [420, 750, 4500]],
+  ['Fly miles', 'Squidlies +20% per rank.', [1100, 2400, 12000]],
 ]
 export const duration = 32
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x))

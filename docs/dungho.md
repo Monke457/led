@@ -19,14 +19,14 @@ you've raised. **Vacuums** and **Fly files** track tools bought and species caug
 Spend **Squidlies** in the **Workshop** between runs. A Housefly earns 1 Squidly,
 a Bluebottle earns 2 Squidlies and the Gilded Flyking earns 12. Percentage
 bonuses carry over until they add up to a whole Squidly. The first permanent
-upgrade starts at 80 Squidlies. The Bug zapper costs 240 and drops stunned
+upgrade starts at 280 Squidlies. The Bug zapper costs 1,200 and drops stunned
 flies on the rug. Vacuum them to collect their rewards. Skills, breed unlocks
 and unspent Squidlies persist. Coins, the active herd and vacuum reset.
 
 ## A day on the farm
 
 - On a phone, hold a thumb-width below a fly. Aim with the dot above the
-  nozzle. Drag onto the swarm bar to reach the rug. With a mouse, aim directly.
+  nozzle. Drag just below the room to reach the rug. With a mouse, aim directly.
   Glide slowly to avoid spooking flies. The centre pulls hardest.
 - Watch the window, sides and rug. Incoming flies leave streaks as they
   dart past your nozzle. Follow them and catch them as the streaks disappear.
@@ -34,7 +34,8 @@ and unspent Squidlies persist. Coins, the active herd and vacuum reset.
   the **sunset rush** increases arrivals by 50% during the final eight seconds.
   The clock turns orange. Scooping before the rush buys you breathing room.
 - Leave the manure for more targets or tap a pile or **Scoop** to slow spawning.
-  Up to 16 piles carry over between days. Watch the swarm bar. At capacity,
+  Up to 16 piles carry over between days. Watch the bar above the room.
+  The edges flash red when the bar reaches 80%. At capacity,
   get back below the limit before the countdown runs out.
 - At sunset, finish the stragglers to bank the day's milk money. Income rises
   with each day and each cow. Invest in stronger suction or a cattle draw.

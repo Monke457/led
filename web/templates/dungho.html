@@ -42,15 +42,9 @@
           <div id="shelves"></div>
         </section>
       </div>
-      <div class="boards">
+      <div class="boards" id="boards">
         <section id="room">
-          <div class="scene">
-            <h2>Living room</h2>
-            <canvas id="canvas" width="900" height="600" aria-label="Hold and glide to vacuum flies"></canvas>
-            <div id="alarm" aria-live="polite"></div>
-            <div id="zapper" hidden><i data-icon="zap"></i></div>
-          </div>
-          <footer>
+          <div class="status">
             <div class="loadout">
               <div id="vacArt"></div>
               <div><small id="tier">Vacuum • 01</small><b id="vacName">Crumb Snatcher</b></div>
@@ -59,7 +53,13 @@
               <div><i id="flyIcon"></i>Swarm <b id="count"></b></div>
               <div class="track"><div id="meter"></div></div>
             </div>
-          </footer>
+            <span id="alarm" role="status"></span>
+          </div>
+          <div class="scene">
+            <h2>Living room</h2>
+            <canvas id="canvas" width="900" height="600" aria-label="Hold and glide to vacuum flies"></canvas>
+            <div id="zapper" hidden><i data-icon="zap"></i></div>
+          </div>
         </section>
         <section id="farm">
           <div class="scene">
@@ -68,7 +68,7 @@
             <div id="poop"></div>
             <div id="income"><i data-icon="coin"></i><span id="rate"></span></div>
           </div>
-          <footer>
+          <footer class="status">
             <div id="milk">
               <small>Milk money</small>
               <div><i data-icon="coin"></i><b id="bank"></b></div>
@@ -78,8 +78,8 @@
             </button>
           </footer>
         </section>
+        <div id="hint"></div>
       </div>
-      <div id="hint">Hold &amp; glide slowly to catch flies. Scoop manure to slow the swarm.</div>
     </main>
     <dialog aria-labelledby="heading"><div id="sheet"></div></dialog>
     <dialog id="profileDialog" aria-labelledby="farmNumber">

@@ -65,7 +65,7 @@ test('manure has a cost, milk pays only on clearing the day', () => {
 })
 test('swarm grace permits recovery, then a wipeout resets only the run', () => {
   const s = play()
-  s.meta.squidlies = 245
+  s.meta.squidlies = G.skills[0][2][0] + 5
   s.meta.best = 16
   s.vac = 4
   s.coins = 100
@@ -215,8 +215,8 @@ test('old farms retain their wallet, unlocks, gear and pending draw on repeated 
   assert.equal(s.meta.history[0].partial, true)
   assert.deepEqual(s.meta.totals, { banked: 113, catches: 7, earned: 23, scooped: 0 })
   G.buySkill(s, 0)
-  assert.equal(s.meta.squidlies, 1)
-  assert.deepEqual(s.meta.skills, [1, 1, 0, 0, 0, 0, 0])
+  assert.equal(s.meta.squidlies, 241)
+  assert.deepEqual(s.meta.skills, [0, 1, 0, 0, 0, 0, 0])
 })
 
 test('later days raise spawn pressure and resistance, with a scoopable sunset rush', () => {
@@ -305,4 +305,19 @@ test('a dirty farm overwhelms a stationary starter vacuum even with continuous s
   tick(s, 32, { on: true, x: 450, y: 194, speed: 0 })
   assert.equal(s.phase, 'dead')
   assert.equal(s.meta.history[0].outcome, 'swarmed')
+})
+
+test('a 1,500 Squidly run buys at most three ranks, or a zapper with room to breathe', () => {
+  const s = G.fresh()
+  s.meta.squidlies = 1500
+  for (const [, , costs] of G.skills) {
+    for (let i = 1; i < costs.length; i++) assert.ok(costs[i] > costs[i - 1])
+  }
+  const prices = G.skills.flatMap((skill) => skill[2]).sort((a, b) => a - b)
+  const total = (n) => prices.slice(0, n).reduce((sum, cost) => sum + cost, 0)
+  assert.ok(total(3) <= 1500 && total(4) > 1500)
+  G.buySkill(s, 0)
+  G.buySkill(s, 1)
+  assert.deepEqual(s.meta.skills, [1, 1, 0, 0, 0, 0, 0])
+  assert.equal(s.meta.squidlies, 20)
 })

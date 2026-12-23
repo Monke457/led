@@ -96,6 +96,10 @@ with sync_playwright() as p:
     page = phone(browser, errors)
     fits(page)
     page.tap("#go")
+    room = page.locator("#canvas").bounding_box()
+    for selector in ("#vacName", "#meter"):
+        status = page.locator(selector).bounding_box()
+        assert status["y"] + status["height"] <= room["y"]
     hold(page, 192, 215)
     expect(page.locator("#squidlies")).to_have_text("1")
     retire(page)
@@ -107,7 +111,7 @@ with sync_playwright() as p:
     check_linking(browser, page, errors)
     page.close()
 
-    # Resume a pre-HQ save, vacuum the last zapped fly from the footer, then
+    # Resume a pre-HQ save, vacuum the last zapped fly from the hint strip, then
     # exercise the largest shop layouts before spending the migrated balance.
     page = phone(browser, errors)
     page.evaluate("""async () => {
@@ -115,7 +119,7 @@ with sync_playwright() as p:
         const state = fresh()
         Object.assign(state, {phase:'live', time:0, day:3, coins:1e12, vac:13,
             herd:[1,6,11,18,2,19], piles:16, bugs:[{...state.bugs[0],x:450,y:540,dead:true}]})
-        state.meta = {buzz:240, skills:[0,1,0,0,0,0,0], best:3, runs:2, seen:[0], caught:[]}
+        state.meta = {buzz:1200, skills:[0,1,0,0,0,0,0], best:3, runs:2, seen:[0], caught:[]}
         delete state.run
         const {revision} = await (await fetch('/farm')).json()
         const res = await fetch('/farm', {method:'POST',headers:{'Content-Type':'application/json'},
