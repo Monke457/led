@@ -28,13 +28,19 @@ and unspent Squidlies persist. Coins, the active herd and vacuum reset.
 - On a phone, hold a thumb-width below a fly. Aim with the dot above the
   nozzle. Drag onto the swarm bar to reach the rug. With a mouse, aim directly.
   Glide slowly to avoid spooking flies. The centre pulls hardest.
+- Watch the window, sides and rug. Incoming flies leave streaks as they
+  dart past your nozzle. Follow them and catch them as the streaks disappear.
+- Each day brings more flies and stronger resistance to suction. From day 3,
+  the **sunset rush** increases arrivals by 50% during the final eight seconds.
+  The clock turns orange. Scooping before the rush buys you breathing room.
 - Leave the manure for more targets or tap a pile or **Scoop** to slow spawning.
   Up to 16 piles carry over between days. Watch the swarm bar. At capacity,
   get back below the limit before the countdown runs out.
 - At sunset, finish the stragglers to bank the day's milk money. Income rises
   with each day and each cow. Invest in stronger suction or a cattle draw.
   Each draw offers three different breeds. Pick one or pass without a refund.
-  At six cows, choose which cow to replace.
+  At six cows, compare the incoming cow with your herd. Tap a herd member
+  to replace it or choose **Back** to review the same draw again.
 - Keep three rarities in your herd for a guaranteed Gilded Flyking at dawn.
   Reaching a breed's day permanently adds it to the pool, even on future runs.
 - You can idle with the game visible. Hiding the tab pauses it. Audio starts

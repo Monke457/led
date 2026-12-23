@@ -218,3 +218,91 @@ test('old farms retain their wallet, unlocks, gear and pending draw on repeated 
   assert.equal(s.meta.squidlies, 1)
   assert.deepEqual(s.meta.skills, [1, 1, 0, 0, 0, 0, 0])
 })
+
+test('later days raise spawn pressure and resistance, with a scoopable sunset rush', () => {
+  const s = play()
+  const first = G.stats(s)
+  s.day = 2
+  s.time = 8
+  assert.equal(G.stats(s).rush, false)
+  s.day = 3
+  s.time = 8.01
+  const before = G.stats(s)
+  assert.ok(before.spawn > first.spawn && before.resistance > first.resistance && before.speed > first.speed)
+  assert.equal(before.rush, false)
+  s.time = 8
+  assert.equal(G.stats(s).rush, true)
+  assert.equal(G.stats(s).spawn, before.spawn * 1.5)
+  s.piles = 8
+  const dirty = G.stats(s).spawn
+  G.scoop(s)
+  const onePile = dirty - G.stats(s).spawn
+  assert.ok(onePile > 0)
+  s.day = 12
+  const later = G.stats(s)
+  G.scoop(s)
+  assert.ok(later.spawn - G.stats(s).spawn > onePile)
+  assert.ok(later.resistance > before.resistance)
+  s.time = 0
+  assert.equal(G.stats(s).rush, false)
+})
+
+test('arrivals under a parked nozzle escape even the widest suction, then become catchable', (t) => {
+  // Window centre, directly beneath the nozzle. Hit an edge first when choosing the flight path.
+  const rolls = [0.5, 0.1, 0.5, 0.5, 0.75, 0.4]
+  t.mock.method(Math, 'random', () => rolls.shift() ?? 0.5)
+  let s = play()
+  s.vac = 19
+  s.herd = [5, 5, 5, 5, 5, 5]
+  s.bugs = []
+  s.spawn = 1
+  s.time = 0.1
+  const camp = { on: true, x: 450, y: 186, speed: 0 }
+  tick(s, 0.2, camp)
+  assert.equal(s.bugs[0].hp, G.flies[1].hp)
+  assert.ok(s.bugs[0].entry)
+  s = G.restore(JSON.parse(JSON.stringify(s)))
+  tick(s, 0.15, camp)
+  const b = s.bugs[0]
+  assert.ok(!b.entry)
+  assert.ok(b.x >= 30 && b.x <= 870 && b.y >= 60 && b.y <= 552)
+  assert.ok(Math.hypot(b.x - camp.x, b.y - camp.y) > G.stats(s).reach)
+  assert.equal(s.catch, 0)
+  tick(s, 0.2, { ...camp, x: b.x, y: b.y })
+  assert.equal(s.catch, 1)
+  assert.equal(s.phase, 'shop')
+})
+
+test('all three entry routes work from day one and a zap cancels arrival protection', (t) => {
+  for (const [lane, check] of [
+    [0.1, (b) => b.x > 245 && b.x < 655],
+    [0.6, (b) => b.x < 45 || b.x > 855],
+    [0.9, (b) => b.y > 530],
+  ]) {
+    const s = play()
+    const rolls = [0.1, lane]
+    const rng = t.mock.method(Math, 'random', () => rolls.shift() ?? 0.5)
+    s.spawn = 1
+    s.bugs = []
+    G.step(s, 1 / 60, off)
+    const b = s.bugs[0]
+    assert.ok(b.entry && check(b))
+    s.meta.skills[0] = 1
+    s.zap = 3
+    G.step(s, 1 / 60, off)
+    assert.ok(b.dead && !b.entry)
+    G.step(s, 1 / 60, { on: true, x: b.x, y: b.y, speed: 0 })
+    assert.equal(s.catch, 1)
+    rng.mock.restore()
+  }
+})
+
+test('a dirty farm overwhelms a stationary starter vacuum even with continuous suction', (t) => {
+  t.mock.method(Math, 'random', () => 0.5)
+  const s = play()
+  s.day = 4
+  s.piles = 12
+  tick(s, 32, { on: true, x: 450, y: 194, speed: 0 })
+  assert.equal(s.phase, 'dead')
+  assert.equal(s.meta.history[0].outcome, 'swarmed')
+})

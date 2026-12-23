@@ -1588,3 +1588,90 @@ p,
 #newGuest {
   background: #bce4f2;
 }
+
+#day.rush {
+  background: #ffae4b;
+}
+.market.swap #sheet {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+}
+.market.swap #sheet > * {
+  margin: 0;
+}
+.market.swap h3 {
+  font-size: clamp(23px, 5vw, 32px);
+}
+.market.swap .cards {
+  grid-column: 1/-1;
+  row-gap: 10px;
+}
+.incoming {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 3px solid;
+  border-radius: 14px;
+  padding: 7px;
+  font-size: 1.15em;
+  box-shadow: inset 0 -4px #44222224;
+}
+.incoming svg {
+  width: 27%;
+  height: clamp(60px, 10svh, 93px);
+}
+.incoming small {
+  font-size: 12px;
+  margin: 0 0 2px;
+}
+.incoming .desc {
+  font-size: 14px;
+  line-height: 1.25;
+  margin: 2px 0;
+}
+@media (max-height: 700px) {
+  .market.swap #sheet {
+    gap: 9px;
+    padding: 10px;
+  }
+  .market.swap .cards svg {
+    height: 42px;
+  }
+  .market.swap .cards button {
+    padding: 4px 1px;
+  }
+  .market.swap .cards small {
+    margin: 2px 0;
+  }
+  .market.swap .cards .desc {
+    margin: 2px 0;
+  }
+  .incoming {
+    padding: 5px;
+    font-size: 16px;
+  }
+  .incoming .desc {
+    font-size: 12px;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .market.swap #sheet {
+    grid-template-columns: 1fr 1.65fr;
+    gap: 5px 10px;
+  }
+  .market.swap .incoming {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .market.swap [data-do='back'] {
+    justify-self: start;
+    padding: 4px 14px;
+  }
+  .market.swap .cards svg {
+    height: min(10svh, 48px);
+  }
+}

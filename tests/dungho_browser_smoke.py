@@ -131,7 +131,16 @@ with sync_playwright() as p:
     page.tap("#closeProfile")
     page.tap("[data-do=draw]")
     fits(page)
-    page.tap("[data-do=pick-1]")
+    for choice in (0, 1):
+        button = page.locator(f"[data-do=pick-{choice}]")
+        details = button.text_content().strip()
+        button.tap()
+        incoming = page.locator(".incoming")
+        assert incoming.text_content().replace("Incoming · ", "", 1).strip() == details
+        expect(incoming.locator("svg")).to_be_visible()
+        expect(page.locator("[data-do^=swap-]")).to_have_count(6)
+        if choice == 0:
+            page.tap("[data-do=back]")
     fits(page)
     page.tap("[data-do=swap-0]")
     page.tap("[data-do=next]")

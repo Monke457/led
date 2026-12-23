@@ -253,14 +253,22 @@ export function stats(s) {
     n = (k) => herd.filter((b) => b.perk === k).length
   const [zap, air, quiet, , motor, , bonus] = s.meta.skills,
     v = vacs[s.vac]
-  const scale = 1.59 ** Math.min(60, s.day - 1)
+  const level = s.day - 1
+  const scale = 1.59 ** Math.min(60, level)
+  // Ramp quickly while the player learns to scoop, then leave room for
+  // multi-intake vacuums and permanent upgrades to carry longer runs.
+  const pressure = 0.235 * Math.min(level, 9) + 0.115 * Math.max(0, level - 9)
+  const manure = s.piles * (0.105 + 0.018 * Math.min(level, 9))
+  const rush = s.day >= 3 && s.time > 0 && s.time <= 8
   return {
     rate: Math.round(herd.reduce((sum, b) => sum + b.rate, 0) * scale * (1 + n('milk') * 0.12) * 10) / 10,
     dirt: herd.reduce((sum, b) => sum + b.dung * (b.perk === 'light' ? 0.5 : 1), 0) / 8,
-    spawn: 0.26 + 0.048 * (s.day - 1) + 0.035 * herd.length + 0.105 * s.piles,
+    spawn: (0.26 + pressure + 0.035 * herd.length + manure) * (rush ? 1.5 : 1),
+    rush,
+    resistance: 1 + 0.085 * level,
     cap: 15 + air * 3 + 2 * n('air'),
     grace: 4 + n('clock'),
-    speed: (1 - 0.08 * n('calm')) * (1 + 0.013 * s.day),
+    speed: (1 - 0.08 * n('calm')) * (1 + 0.035 * Math.min(20, level)),
     reach: v.reach * (1 + 0.07 * n('reach')),
     power: v.power * (1 + 0.2 * motor + 0.15 * n('power')),
     scare: Math.max(0, 1 - quiet * 0.2 - Math.floor(s.vac / 5) / 3),
@@ -324,14 +332,39 @@ export function nextDay(s) {
   s.phase = 'live'
   dawn(s)
 }
-function spawn(s, a) {
+// Timed arrivals fly into the room before suction can engage. Pick an
+// open lane away from an active nozzle, even if it covers an entrance.
+const entryDuration = 0.35
+function spawn(s, a, nozzle) {
   const pool = flies.filter((f) => f.day <= s.day && f.id !== 9)
   const id =
     s.day >= 4 && Math.random() < 0.015 * a.royal ? 9 : pool[Math.floor(Math.random() * pool.length)].id
-  // Later days mix in side entrances to keep the player moving.
-  if (s.day > 3 && Math.random() < 0.28)
-    s.bugs.push(insect(id, Math.random() < 0.5 ? 35 : 865, 130 + Math.random() * 350))
-  else s.bugs.push(insect(id, 300 + Math.random() * 300, 120 + Math.random() * 145))
+  const lane = Math.random()
+  const b =
+    lane < 0.4
+      ? insect(id, 255 + Math.random() * 390, 116 + Math.random() * 140)
+      : lane < 0.8
+        ? insect(id, Math.random() < 0.5 ? 35 : 865, 140 + Math.random() * 330)
+        : insect(id, 100 + Math.random() * 700, 542)
+  const threatened = nozzle.on && Math.hypot(b.x - nozzle.x, b.y - nozzle.y) < a.reach + 40
+  const length = threatened ? a.reach + 60 : 105
+  // Try short flights first. If a huge nozzle blocks every local route,
+  // the far wall is outside even a fully boosted Gravity Well.
+  let endX = nozzle.x < 450 ? 865 : 35,
+    endY = b.y
+  for (let i = 0; i < 16; i++) {
+    const angle = b.a + (i * 7 * Math.PI) / 8
+    const x = b.x + Math.cos(angle) * length,
+      y = b.y + Math.sin(angle) * length
+    if (x < 35 || x > 865 || y < 115 || y > 535) continue
+    if (nozzle.on && Math.hypot(x - nozzle.x, y - nozzle.y) < a.reach + 32) continue
+    endX = x
+    endY = y
+    break
+  }
+  b.a = Math.atan2(endY - b.y, endX - b.x)
+  b.entry = { left: entryDuration, dx: (endX - b.x) / entryDuration, dy: (endY - b.y) / entryDuration }
+  s.bugs.push(b)
 }
 export function step(s, dt, nozzle, emit = () => {}) {
   if (s.phase !== 'live') return
@@ -348,7 +381,7 @@ export function step(s, dt, nozzle, emit = () => {}) {
   s.spawn += work * a.spawn
   while (s.spawn >= 1) {
     s.spawn--
-    if (s.bugs.length < 100) spawn(s, a)
+    if (s.bugs.length < 100) spawn(s, a, nozzle)
   }
   const living = () => s.bugs.filter((b) => !b.dead)
   s.zap += dt * a.zap
@@ -357,6 +390,7 @@ export function step(s, dt, nozzle, emit = () => {}) {
     if (b) {
       s.zap = 0
       b.dead = true
+      delete b.entry
       b.fear = 0
       emit('zap', b)
     } else s.zap = 3
@@ -367,12 +401,12 @@ export function step(s, dt, nozzle, emit = () => {}) {
   let slots = a.slots
   const caught = new Set()
   for (const b of targets) {
-    if (b.fear > 0) continue
+    if (b.fear > 0 || b.entry) continue
     if (!b.dead && slots-- <= 0) continue
     const d = dist(b),
       f = flies[b.id]
     const effort = dt * a.power * (d < a.reach * 0.52 ? 3.6 : 1.9)
-    b.hp -= effort
+    b.hp -= effort / a.resistance
     const pull = 1 - Math.exp((-dt * 6 * Math.sqrt(a.power)) / Math.sqrt(f.hp))
     b.x += (nozzle.x - b.x) * pull
     b.y += (nozzle.y - b.y) * pull
@@ -401,6 +435,14 @@ export function step(s, dt, nozzle, emit = () => {}) {
       continue
     }
     const f = flies[b.id]
+    if (b.entry) {
+      const travel = Math.min(dt, b.entry.left)
+      b.x += b.entry.dx * travel
+      b.y += b.entry.dy * travel
+      b.entry.left -= travel
+      if (b.entry.left <= 1e-9) delete b.entry
+      continue
+    }
     b.fear = Math.max(0, b.fear - dt)
     b.turn -= dt
     if (b.turn <= 0) {

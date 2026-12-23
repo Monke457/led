@@ -154,13 +154,24 @@ function refresh() {
     sound.play('warning')
   }
   if (!s.panic) lastWarning = 0
-  if (live)
+  $('day').classList.toggle('rush', live && a.rush)
+  if (live) {
+    let tip =
+      navigator.maxTouchPoints > 0
+        ? 'Hold below flies. Drag onto the meter to reach the rug.'
+        : 'Hold & glide slowly to catch flies.'
+    if (s.day > 1)
+      tip =
+        s.piles > 0 ? 'Scoop manure to slow new arrivals.' : 'Keep moving. Flies dodge the nozzle on entry.'
+    if (s.day >= 3 && s.time <= 12)
+      tip = a.rush ? 'Sunset rush! 50% more flies.' : 'Sunset rush at 0:08. Scoop now!'
     update(
       'hint',
       !s.time
         ? 'Sunset! Vacuum every last fly, including the ones on the rug.'
-        : `${navigator.maxTouchPoints > 0 ? 'Hold below flies. Drag onto the meter to reach the rug.' : 'Hold & glide slowly to catch flies.'} • ${a.spawn.toFixed(1)} flies/s`,
+        : `${tip} • ${a.spawn.toFixed(1)} flies/s`,
     )
+  }
   if (s.herd.join() !== lastHerd) {
     lastHerd = s.herd.join()
     const n = s.herd.length,
@@ -294,6 +305,23 @@ function draw(t, dt) {
       b.x + (450 - b.x) * rush * 0.6,
       b.y + (300 - b.y) * rush * 0.6 + (b.dead ? 0 : Math.sin(t * 5 + i * 31) * 4),
     )
+    if (b.entry) {
+      ctx.save()
+      ctx.rotate(b.a)
+      ctx.beginPath()
+      for (const offset of [-9, 0, 9]) {
+        ctx.moveTo(-size * 0.4, offset)
+        ctx.lineTo(-size * 0.4 - (offset ? 22 : 36), offset)
+      }
+      ctx.lineCap = 'round'
+      ctx.strokeStyle = '#38233c88'
+      ctx.lineWidth = 7
+      ctx.stroke()
+      ctx.strokeStyle = '#fff8bd'
+      ctx.lineWidth = 3
+      ctx.stroke()
+      ctx.restore()
+    }
     const zoom = (1 + 7 * rush) * Math.max(1, aspect ** -0.4)
     ctx.scale(zoom / Math.sqrt(aspect), zoom * Math.sqrt(aspect))
     if (b.dead) ctx.rotate(Math.PI)
@@ -399,8 +427,9 @@ function popup(title, content, close = false, style = '') {
 function line(art, title, desc, action = '') {
   return `<div class="line"><i>${art}</i><div class="info">${title}<div class="desc">${desc}</div></div>${action}</div>`
 }
-function trait(b) {
-  return `<small>${G.tiers[b.tier]}</small>${b.name}<div class="desc">${b.rate} base/s · ${(b.dung * (b.perk === 'light' ? 0.5 : 1)).toFixed(1)} piles/8s<br>${G.perks[b.perk]}</div>`
+function trait(b, incoming = false) {
+  const stats = `${b.rate} base/s · ${(b.dung * (b.perk === 'light' ? 0.5 : 1)).toFixed(1)} piles/8s`
+  return `<small>${incoming ? 'Incoming · ' : ''}${G.tiers[b.tier]}</small>${b.name}<div class="desc">${stats}<br>${G.perks[b.perk]}</div>`
 }
 function guide() {
   paused = true
@@ -413,6 +442,7 @@ function guide() {
     view === 'help'
       ? `<p>Keep your living room fly-free for ${G.duration} seconds, then vacuum up the stragglers to bank your milk money.</p>
  ${line(vacuum(s.vac), 'Hold to vacuum', 'On touchscreens, hold below a fly. The nozzle sits above your thumb. Drag onto the swarm bar for low flies. With a mouse, aim directly. Fast sweeps spook flies.')}
+ ${line(bug(2), 'Incoming!', 'Flies dart in from the window, sides and rug. Follow the streaks and catch them when they slow down. Each day they arrive faster and resist suction more. From day 3, the last 8 seconds bring 50% more flies.')}
  ${line(pile, 'The poop dilemma', 'More manure hatches more flies. Scoop to reduce the pressure or leave it for extra Squidlies. Manure carries over.')}
  ${line(bug(1), 'Watch the meter', `At ${G.stats(s).cap} live flies you have ${G.stats(s).grace}s to get below the limit. Dead flies on the rug are safe.`)}
  ${line(icon('coin'), 'Milk money', 'Each cow pays every second. Milk prices climb daily. Buy vacuums or draw three cows and pick one. At six, swap one out.')}
@@ -553,12 +583,13 @@ function shop() {
 function offer() {
   const replace = chosen !== undefined
   const choices = replace ? s.herd : s.offer
+  const incoming = G.breeds[chosen]
   popup(
-    replace ? 'Free up a stall' : 'Pick a cow',
+    replace ? 'Replace a cow' : 'Pick a cow',
     `
-    <div class="prompt">${replace ? 'Which cow should ' + G.breeds[chosen].name + ' replace?' : 'Choose one to join your herd.'}</div>
+    ${replace ? btn('back', 'Back') + `<div class="incoming" style="background:${G.colours[incoming.tier]}">${cow(chosen)}<div>${trait(incoming, true)}</div></div>` : '<div class="prompt">Choose one to join your herd.</div>'}
     <div class="cards">${choices.map((id, i) => `<button style="background:${G.colours[G.breeds[id].tier]}" data-do="${replace ? 'swap' : 'pick'}-${i}">${cow(id)}${trait(G.breeds[id])}</button>`).join('')}</div>
-    ${replace ? btn('back', 'Back') : btn('pass', 'Pass on all three')}`,
+    ${replace ? '' : btn('pass', 'Pass on all three')}`,
     false,
     replace ? 'market offers swap' : 'market offers',
   )
