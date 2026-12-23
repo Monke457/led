@@ -32,8 +32,8 @@ the daemon is running. On Debian-based systems the packages are
 `avahi-daemon` and `avahi-utils`.
 
 ```sh
-# Terminal 1. A separate guest save protects your usual Starbits.
-go run ./cmd/breadlab -led-addr="" -critter-db ./guests.db
+# Terminal 1. Each browser gets a separate Critter save.
+go run ./cmd/breadlab -led-addr=""
 
 # Terminal 2
 python3 scripts/share_games.py
@@ -66,7 +66,7 @@ cannot trust this root or resolve .local, use the TV setup above.
   Do not forward router ports. Avoid guest Wi-Fi with client isolation.
 - Caddy checks the direct peer. Keep the Go defaults and do not put a
   tunnel or another proxy in front of this setup. The TV option exposes
-  only the race. The HTTPS option also allows changes to the shared save.
+  only the race. The HTTPS option includes [Critter profiles](critter-profiles.md).
 - Verify both games open without a login and /admin returns 404.
   In HTTPS mode the raw laptop IP on ports 8090 and 8091 should be
   unreachable from another device. The Pi LED login should be unchanged.

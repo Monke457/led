@@ -1,6 +1,30 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4edff"><title>Critter Chaos</title><link rel="icon" type="image/svg+xml" href="/static/critter/favicon.svg"><link rel="stylesheet" href="/static/critter/style.css"><script src="/static/htmx.min.js" defer></script><script src="/static/critter/art.js" defer></script><script src="/static/critter/app.js" defer></script><script src="/static/critter/physics.js" defer></script><script src="/static/critter/games.js" defer></script></head>
-<body><header class="top"><a class="brand" href="/arcade" aria-label="Critter Chaos home"><canvas width="32" height="32" data-logo></canvas><span>CRITTER<span class="pink">CHAOS</span><small>little creatures, big chaos</small></span></a><div id="wallet" hx-get="/wallet" hx-trigger="load, walletChanged from:body" hx-swap="innerHTML"><span class="currency">Loading save…</span></div></header>
-<div class="shell"><aside class="rail"><div class="rail-label">PLAYROOM</div><nav aria-label="Main navigation"><button class="nav active" data-page="arcade"><span>◈</span> Arcade</button><button class="nav" data-page="hatchery"><span>✦</span> Hatchery</button><button class="nav" data-page="collection"><span>♥</span> Critterdex</button><button class="nav" data-page="expedition"><span>⚑</span> Expeditions</button></nav><div class="buddy-box" id="buddy"></div><footer><i></i> Local save online<br><small>v0.3 · all play, no pay</small></footer></aside>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4edff"><title>Critter Chaos</title><link rel="icon" type="image/svg+xml" href="/static/critter/favicon.svg"><link rel="stylesheet" href="/static/critter/style.css"><script src="/static/htmx.min.js" defer></script><script src="/static/critter/art.js" defer></script><script src="/static/critter/profile.js" defer></script><script src="/static/critter/app.js" defer></script><script src="/static/critter/physics.js" defer></script><script src="/static/critter/games.js" defer></script></head>
+<body><header class="top"><a class="brand" href="/arcade" aria-label="Critter Chaos home"><canvas width="32" height="32" data-logo></canvas><span>CRITTER<span class="pink">CHAOS</span><small>little creatures, big chaos</small></span></a><div class="account-strip"><div id="wallet" hx-get="/wallet" hx-trigger="load, walletChanged from:body" hx-swap="innerHTML"><span class="currency">Loading save…</span></div><button id="profileButton" aria-label="Player profile" title="Player profile" disabled><canvas width="48" height="48"></canvas></button></div></header>
+<dialog id="profileDialog" aria-labelledby="playerName">
+ <div class="dialog-top">
+  <div class="player-card"><canvas width="48" height="48"></canvas><div><div class="eyebrow">MY PROFILE</div><h2 id="playerName"></h2></div></div>
+  <button class="icon-btn" id="closeProfile" aria-label="Close profile">×</button>
+ </div>
+ <div class="key-panel">
+  <h3>Recovery key</h3>
+  <p id="keyHint"></p>
+  <button class="primary" id="generateKey">Create recovery key</button>
+  <div id="keyOutput" hidden>
+   <label for="privateKey">Save this now. It’s only shown once.</label>
+   <textarea id="privateKey" rows="2" readonly spellcheck="false"></textarea>
+   <button class="secondary" id="copyKey">Copy key</button>
+  </div>
+ </div>
+ <form id="restoreProfile">
+  <label for="restoreKey">Use an existing save</label>
+  <p>Enter a key from another device to share progress.</p>
+  <input id="restoreKey" placeholder="Paste recovery key" type="password" maxlength="80" autocomplete="off" required>
+  <button class="primary">Restore save</button>
+ </form>
+ <button id="newGuest">Start a new guest profile</button>
+ <div id="profileMessage" role="status"></div>
+</dialog>
+<div class="shell"><aside class="rail"><div class="rail-label">PLAYROOM</div><nav aria-label="Main navigation"><button class="nav active" data-page="arcade"><span>◈</span> Arcade</button><button class="nav" data-page="hatchery"><span>✦</span> Hatchery</button><button class="nav" data-page="collection"><span>♥</span> Critterdex</button><button class="nav" data-page="expedition"><span>⚑</span> Expeditions</button></nav><div class="buddy-box" id="buddy"></div><footer><i></i> Player save online<br><small>v0.3 · all play, no pay</small></footer></aside>
 <main><div id="content" aria-live="polite"><div class="loading">Waking up the critters…</div></div></main></div>
 <dialog id="gameDialog"><div class="dialog-top"><div><div class="eyebrow" id="gameMode">ARCADE</div><h2 id="gameTitle"></h2></div><button class="icon-btn" id="closeGame" aria-label="Close game">×</button></div><div id="gameInfo"></div><div class="gamehud"><span>SCORE <b id="score">0</b></span><span id="gameExtra"></span></div><div id="gameArea"></div><div id="gameControls"></div><div id="gameResult" aria-live="polite"></div></dialog>
 <dialog id="hatchDialog"><div id="hatchReveal"></div><button id="closeHatch" class="primary">Back to hatchery</button></dialog><div id="toast" role="status"></div></body></html>

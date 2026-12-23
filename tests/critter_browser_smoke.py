@@ -115,7 +115,8 @@ with sync_playwright() as p:
     phone=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
     phone.goto(BASE);phone.locator("[data-game]").first.wait_for()
     assert phone.evaluate("document.documentElement.scrollWidth===innerWidth")
-    assert phone.request.get(BASE+"/api/state").json()["state"]["Runs"]==5
+    phone_save=phone.request.get(BASE+"/api/state").json()["state"]
+    assert phone_save["Runs"]==0 and phone_save["Hatches"]==0
     if os.getenv("CRITTER_SCREENSHOTS"):phone.screenshot(path=os.path.join(os.environ["CRITTER_SCREENSHOTS"],"mobile.png"),full_page=True,animations="disabled")
     phone.locator("[data-game=Merge]").tap()
     phone.locator("#startRun").tap()

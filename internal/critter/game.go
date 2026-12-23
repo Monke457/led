@@ -75,8 +75,9 @@ type Result struct {
 	ClearBonus int
 }
 type Store struct {
-	db *sql.DB
-	mu sync.Mutex
+	db     *sql.DB
+	mu     *sync.Mutex
+	player int64
 }
 
 func Fresh() State {
@@ -88,14 +89,8 @@ func Open(path string) (*Store, error) {
 		return nil, e
 	}
 	db.SetMaxOpenConns(1)
-	if _, e = db.Exec("PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS save (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)"); e != nil {
-		db.Close()
-		return nil, e
-	}
-	s := &Store{db: db}
-	b, _ := json.Marshal(Fresh())
-	_, e = db.Exec("INSERT OR IGNORE INTO save VALUES (1,?)", string(b))
-	if e != nil {
+	s := &Store{db: db, mu: new(sync.Mutex), player: 1}
+	if e = s.initialize(); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -114,7 +109,7 @@ func (s *Store) Get() (State, error) {
 func (s *Store) read() (State, error) {
 	var raw string
 	var st State
-	e := s.db.QueryRow("SELECT data FROM save WHERE id=1").Scan(&raw)
+	e := s.db.QueryRow("SELECT data FROM players WHERE id=?", s.player).Scan(&raw)
 	if e == nil {
 		e = json.Unmarshal([]byte(raw), &st)
 		if st.Levels == nil {
@@ -148,7 +143,7 @@ func (s *Store) change(fn func(*State, *Result) error) (Result, error) {
 	if e != nil {
 		return r, e
 	}
-	if _, e = s.db.Exec("UPDATE save SET data=? WHERE id=1", string(b)); e != nil {
+	if _, e = s.db.Exec("UPDATE players SET data=? WHERE id=?", string(b), s.player); e != nil {
 		return r, e
 	}
 	r.State = st

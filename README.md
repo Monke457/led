@@ -36,9 +36,15 @@ serves Breadwall at **http://localhost:8080**, Critter Chaos at
 **http://localhost:8090** and [Sloppy Jalopy](docs/reelrally.md) at **http://localhost:8091**.
 
 Only Breadwall uses Basic Auth via `BREADWALL_USERNAME`, `BREADWALL_PASSWORD`
-and `BREADWALL_PLAYER_PASSWORD`. Both games allow anonymous access. Anyone
-with access can change the single Critter save or send controller input.
-Use `-critter-db` with a separate file for guests.
+and `BREADWALL_PLAYER_PASSWORD`. Both games allow anonymous access.
+Sloppy Jalopy shares controller input. Critter Chaos gives each browser
+a separate save. Tap the buddy portrait beside the wallet for recovery keys.
+
+**Upgrading an existing Critter save?** Back up the database with the server
+stopped. Run `go run ./cmd/critter -legacy-key` once in the repository root
+to obtain the original save's private key, then restart your usual launcher
+and use **Restore save**. See [profiles and recovery](docs/critter-profiles.md)
+for custom database paths and device linking.
 
 **LAN change:** The combined launcher now binds all three HTTP ports to
 127.0.0.1 by default. Use [local HTTPS and DNS](docs/home-network.md)
@@ -67,8 +73,8 @@ open the display.
 SQLite uses the existing Go version and the CGO sqlite3 driver; ensure a C
 compiler is available. The save defaults to `critter.db` in the repository
 root, or to the old `critter-chaos/critter.db` if that file exists and the
-new path does not. No save is moved or overwritten by this refactor. Back
-up the database with the server stopped.
+new path does not. Profiles and sessions use the same database. Back up the
+database with the server stopped.
 
 ### Layout
 
@@ -118,6 +124,7 @@ In another terminal, with Python Playwright and Chromium installed:
 
 ```sh
 CRITTER_URL=http://127.0.0.1:8091 python tests/critter_browser_smoke.py
+CRITTER_URL=http://127.0.0.1:8091 python tests/critter_profiles.py
 ```
 
 Use a fresh disposable database for each smoke run. The suite covers

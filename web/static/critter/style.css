@@ -41,3 +41,24 @@
 .chance{font-weight:900;color:#3d8b54}.chance.risky{color:#b75a39}.route-locked{opacity:.65}
 #gameArea .start-overlay{position:absolute;inset:0;display:grid;place-items:center;background:#38295035;z-index:2}
 #gameArea .start-overlay button{min-width:125px;min-height:52px;font-size:19px;box-shadow:0 5px #6041b4}
+
+.account-strip,.player-card{display:flex;align-items:center;gap:10px}
+#profileButton,.player-card canvas{background:#efe6ff;border:2px solid #c5adeb;border-radius:14px;box-shadow:0 3px #bda6e3}
+#profileButton{width:48px;height:48px;padding:2px}
+#profileButton canvas{width:100%;height:100%}
+.player-card canvas{width:58px;height:58px}
+#profileDialog{width:min(94vw,410px);padding:20px}
+#profileDialog h2,#profileDialog h3{margin:0}
+#profileDialog p{color:var(--muted);font-size:14px;line-height:1.45;margin:6px 0 14px}
+#profileDialog label{display:block;font-weight:900}
+#profileDialog .primary,#profileDialog .secondary{width:100%;margin:0}
+#profileDialog button[hidden]{display:none}
+.key-panel{padding:16px;margin:18px 0;background:#f2eaff;border:2px solid var(--line);border-radius:16px}
+#keyOutput label{font-size:13px;color:#6041b4}
+#privateKey,#restoreKey{display:block;width:100%;background:white;border:2px solid var(--line);color:var(--ink);font:16px monospace;border-radius:10px;padding:10px;margin:8px 0 12px}
+#privateKey{font-weight:bold;resize:none;line-height:1.5;height:6em}
+#newGuest{display:block;margin:18px auto 0;color:#6744a8;background:none;border:0;text-decoration:underline;padding:6px;font-weight:bold}
+#profileMessage:not(:empty){color:#9b235e;font-weight:bold;font-size:14px;margin-top:10px}
+@media(max-width:620px){.account-strip{gap:6px}#profileButton{width:38px;height:38px;border-radius:11px}.top{padding:0 8px}}
+@media(max-width:395px){.brand small{display:none}.brand{font-size:15px}.brand canvas{width:28px;height:28px}#wallet{gap:5px}}
+@media(max-width:360px){.brand canvas{display:none}.currency{min-width:0;padding:4px}.currency .coin,.currency .gem{display:none}}

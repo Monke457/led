@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -34,13 +35,20 @@ func TestSharedWebAndAuth(t *testing.T) {
 	virtual := &display.VirtualDisplay{}
 	bread := app.breadwallMux(controller.New(virtual), virtual.Snapshot)
 	game := app.critterMux(st)
+	var cookie *http.Cookie
 	get := func(h http.Handler, path, user, pass string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest("GET", path, nil)
 		if user != "" {
 			r.SetBasicAuth(user, pass)
 		}
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
 		h.ServeHTTP(w, r)
+		if cookies := w.Result().Cookies(); len(cookies) > 0 {
+			cookie = cookies[0]
+		}
 		return w
 	}
 	for _, h := range []http.Handler{bread, game} {
@@ -89,9 +97,18 @@ func TestCritterOneTimeRewards(t *testing.T) {
 		t.Fatal(e)
 	}
 	h := app.critterMux(s)
+	start := httptest.NewRecorder()
+	h.ServeHTTP(start, httptest.NewRequest("GET", "/", nil))
+	cookie := start.Result().Cookies()[0]
+	player, e := s.Session(cookie.Value)
+	if e != nil {
+		t.Fatal(e)
+	}
 	post := func(body, origin string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest("POST", "http://localhost/api/action", strings.NewReader(body))
+		r.AddCookie(cookie)
+		r.Header.Set("X-Critter-Player", strconv.FormatInt(player.PlayerID(), 10))
 		r.Header.Set("Content-Type", "application/json")
 		if origin != "" {
 			r.Header.Set("Origin", origin)
@@ -122,7 +139,7 @@ func TestCritterOneTimeRewards(t *testing.T) {
 			t.Fatal("duplicate reward accepted")
 		}
 	}
-	st, _ := s.Get()
+	st, _ := player.Get()
 	if st.Runs != 5 {
 		t.Fatalf("runs %d", st.Runs)
 	}

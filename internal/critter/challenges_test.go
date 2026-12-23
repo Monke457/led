@@ -112,7 +112,7 @@ func TestLegacySaveMigration(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer s.Close()
-	_, e = s.db.Exec("UPDATE save SET data=? WHERE id=1", `{"Bits":837,"Dust":21,"Runs":9,"Owned":{"miso":{"Level":3,"Copies":2}},"Equipped":"miso","Best":{"Sky":20},"Relics":[]}`)
+	_, e = s.db.Exec("UPDATE players SET data=? WHERE id=1", `{"Bits":837,"Dust":21,"Runs":9,"Owned":{"miso":{"Level":3,"Copies":2}},"Equipped":"miso","Best":{"Sky":20},"Relics":[]}`)
 	if e != nil {
 		t.Fatal(e)
 	}
