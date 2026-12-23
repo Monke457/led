@@ -20,10 +20,12 @@ All four share the existing Go module, web server package and assets.
 
 All three games remain independent of the physical LED matrix.
 
-For a TV on another home network see [temporary game sharing](docs/home-network.md).
-Run `go run ./cmd/breadlab -led-addr=""` for a games-only laptop. In a second
-terminal run `python3 scripts/share_games.py --tv-only` for the race by IP,
-or `python3 scripts/share_games.py` for all three games over HTTPS with mDNS.
+On a trusted LAN, `go run ./cmd/breadlab -led-addr="" -share=https` starts
+the games, Avahi name publishers and Caddy in one terminal. If you already
+use the game address flags for direct IP access on Linux, the launcher
+automatically advertises the corresponding `.local` names on the same ports.
+See [phone and TV sharing](docs/home-network.md) for prerequisites and the
+race-only TV option. Use `-share=off` to disable the helper.
 
 Run this from the repository root:
 

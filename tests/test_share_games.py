@@ -24,6 +24,28 @@ class SharingTests(unittest.TestCase):
             with patch("sys.argv", ["share_games"]), patch("sys.stderr"), self.assertRaises(SystemExit):
                 share.main()
 
+    def test_name_verification(self):
+        games = {"dungho.local": 8092}
+        with patch("subprocess.check_output", return_value="dungho.local\t192.168.17.43\n") as resolve:
+            share.check_names(self.lan, games)
+            resolve.assert_called_once_with(["avahi-resolve-host-name", "-4", "dungho.local"],
+                                            timeout=8, text=True)
+        with patch("subprocess.check_output", return_value="dungho.local\t192.168.17.99\n"):
+            with self.assertRaisesRegex(SystemExit, "name conflict"):
+                share.check_names(self.lan, games)
+
+    def test_config_for_enabled_game_only(self):
+        cfg = share.config(self.lan, port=8443, games={"dungho.local": 9999})
+        self.assertIn("https://dungho.local:8443", cfg)
+        self.assertIn("reverse_proxy 127.0.0.1:9999", cfg)
+        self.assertNotIn("critter.local", cfg)
+        self.assertNotIn("jalopy.local", cfg)
+
+    def test_reject_unknown_game_names(self):
+        with patch("sys.argv", ["share_games", "--game", "led.local=8080"]), patch("sys.stderr"):
+            with self.assertRaises(SystemExit):
+                share.main()
+
     def test_routes(self):
         for tv in (True, False):
             cfg = share.config(self.lan, tv)

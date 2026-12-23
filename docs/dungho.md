@@ -4,8 +4,9 @@
 
 Run `go run ./cmd/dungho` or start all four apps with `go run ./cmd/breadlab`.
 Open http://localhost:8092/ on the host. For a phone, use
-[the laptop sharing script](home-network.md#https-with-friendly-names) and
-https://dungho.local/. The race-only TV shortcut leaves this game private.
+[one-terminal sharing](home-network.md#one-terminal-for-mobile-play).
+Direct IP mode advertises http://dungho.local:8092/ and `-share=https` gives
+you https://dungho.local/. The race-only TV shortcut leaves this game private.
 
 ## A day on the farm
 

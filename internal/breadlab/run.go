@@ -21,6 +21,7 @@ const (
 
 // Empty addresses disable that application entirely.
 type Config struct {
+	OnListening      func()
 	LEDAddr          string
 	CritterAddr      string
 	CritterDB        string
@@ -34,7 +35,7 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	var services server.Config
+	services := server.Config{OnListening: cfg.OnListening}
 	if cfg.LEDAddr != "" {
 		wall, err := breadwall.Open()
 		if err != nil {

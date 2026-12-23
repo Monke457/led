@@ -64,7 +64,7 @@ type listenerConfig struct {
 	handler http.Handler
 }
 
-func serve(ctx context.Context, configs ...listenerConfig) error {
+func serve(ctx context.Context, onListening func(), configs ...listenerConfig) error {
 	// Bind all listeners before starting any, so a port collision cannot leave a
 	// partial server running.
 	servers := make([]*http.Server, 0, len(configs))
@@ -84,6 +84,9 @@ func serve(ctx context.Context, configs ...listenerConfig) error {
 	for i, s := range servers {
 		log.Printf("Web listener: http://%s", listeners[i].Addr())
 		go func(s *http.Server, l net.Listener) { errs <- s.Serve(l) }(s, listeners[i])
+	}
+	if onListening != nil {
+		onListening()
 	}
 	var result error
 	select {
@@ -124,10 +127,12 @@ type RallyConfig struct{ Addr string }
 
 // Config selects the independent listeners. No service is mandatory.
 type Config struct {
-	Breadwall *BreadwallConfig
-	Critter   *CritterConfig
-	Rally     *RallyConfig
-	Dung      *DungConfig
+	// OnListening is called once after every enabled listener has bound.
+	OnListening func()
+	Breadwall   *BreadwallConfig
+	Critter     *CritterConfig
+	Rally       *RallyConfig
+	Dung        *DungConfig
 }
 
 // Run hosts the selected applications using a single shared webApp. It does
@@ -176,5 +181,5 @@ func Run(ctx context.Context, cfg Config) error {
 		defer db.Close()
 		listeners = append(listeners, listenerConfig{game.Addr, app.dungMux(db)})
 	}
-	return serve(ctx, listeners...)
+	return serve(ctx, cfg.OnListening, listeners...)
 }
